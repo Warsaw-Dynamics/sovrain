@@ -1,0 +1,25 @@
+{% import "partials/table/data-table.html" as data_table %}
+{% import "profile/mail-log-row.html" as mail_log_row %}
+{% macro mail_log_region(sort, paging, rows) %}
+
+<div id="mail-log-region">
+  {% let head %}{% endlet %}
+  {% let body %}
+        {% if rows.is_empty() %}
+          <tr><td colspan="2" class="table-empty">No emails match these filters.</td></tr>
+        {% else %}
+          {% for r in rows.iter() %}
+            {{ mail_log_row::mail_log_row(row = r) }}
+          {% endfor %}
+        {% endif %}
+  {% endlet %}
+  {{ data_table::data_table(sort = Some(sort), paging = Some(paging),
+      region_id = Some("mail-log-region"),
+      url = Some("/profile/mail-log"),
+      form_selector = Some("#mail-log-form"),
+      table_class = "table-mail-log",
+      head = head,
+      body = body) }}
+</div>
+{% endmacro %}
+{{ mail_log_region(sort = sort, paging = paging, rows = rows) }}

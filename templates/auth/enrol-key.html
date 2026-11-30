@@ -1,0 +1,27 @@
+{% import "authLayout.html" as auth_layout %}
+{% import "auth/fragments/security-key-setup.html" as security_key_setup %}
+{% call auth_layout::auth_layout(title = "Set up two-step sign-in", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Add a {{ kind.noun() }}</h1>
+        <p class="login-subtitle">{% if kind.is_passkey() %}Click Create passkey and save it on this device, your phone or your password manager.{% else %}Insert your key, click Use security key and touch the key when your browser asks.{% endif %}</p>
+      </div>
+    </header>
+
+    {% let fields %}
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+          {% if let Some(next) = next %}
+            <input type="hidden" name="next" value="{{ next }}" />
+          {% endif %}
+          {% if let Some(app) = app %}
+            <input type="hidden" name="app" value="{{ app }}" />
+          {% endif %}
+    {% endlet %}
+    {% let cancel %}
+          <a class="btn btn-ghost" href="{{ self.back_href()|href }}">Back</a>
+    {% endlet %}
+    {{ security_key_setup::security_key_setup(kind = kind, action = "/login/enrol/keys/confirm",
+        options = options, expires_in_millis = expires_in_millis, fields = fields, cancel = cancel) }}
+  </div>
+{% endcall %}

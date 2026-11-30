@@ -1,0 +1,54 @@
+{% import "partials/table/data-table.html" as data_table %}
+{% macro delegations_mine_region(panel) %}
+
+{# Refreshes itself when the share dialog creates something; a revoke swaps this region with its answer. #}
+<div id="dlg-mine-region" data-show-search="{{ panel.show_search }}"
+     hx-get="/profile/delegations" hx-include="#dlg-mine-form" hx-swap="outerHTML"
+     hx-trigger="delegations-created from:body">
+  {% let head %}<th>Person</th><th>Application</th><th>From</th><th>Until</th><th>Status</th><th class="dlg-actions"></th>{% endlet %}
+  {% let body %}
+        {% if panel.rows.is_empty() %}
+          <tr><td colspan="6" class="table-empty">{% if panel.is_filtered() %}Nothing matches.{% else %}You have not shared any account yet.{% endif %}</td></tr>
+        {% else %}
+          {% for r in panel.rows.iter() %}
+            <tr>
+              <td>
+                <span class="dlg-who" title="{{ r.name }}, {{ r.email }}">
+                  <span class="avatar avatar-sm">{{ r.initials }}</span>
+                  <span>{{ r.name }}<span class="dlg-sub">{{ r.email }}</span></span>
+                </span>
+              </td>
+              <td>{{ r.application }}{% if !r.reason.is_empty() %}<span class="dlg-sub dlg-reason" title="{{ r.reason }}">Reason: {{ r.reason }}</span>{% endif %}</td>
+              <td class="font-monospace"><time data-time="profile" datetime="{{ r.from_iso }}">{{ r.from_text }}</time></td>
+              <td class="font-monospace"><time data-time="profile" datetime="{{ r.until_iso }}">{{ r.until_text }}</time></td>
+              <td><span class="badge {{ r.status_class }}">{{ r.status_label }}</span></td>
+              <td class="dlg-actions">
+                {% if r.revocable %}
+                  <button class="btn btn-ghost btn-sm" type="button" data-ask>Revoke</button>
+                  <span class="dlg-confirm" hidden data-confirm>
+                    Revoke?
+                    <button class="btn btn-danger btn-sm btn-busy" type="button"
+                            hx-post="/profile/delegations/{{ r.id }}/revoke" hx-include="#dlg-mine-form"
+                            hx-vals="{&quot;page&quot;:&quot;{{ panel.paging.num() }}&quot;}"
+                            hx-target="#dlg-mine-region" hx-swap="outerHTML" hx-disable="this"
+                            data-error="Could not revoke. Try again.">
+                      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                      <span data-busy-idle>Yes, revoke</span>
+                      <span data-busy-label>Revoking&hellip;</span>
+                    </button>
+                    <button class="btn btn-ghost btn-sm" type="button" data-cancel>Keep</button>
+                  </span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        {% endif %}
+  {% endlet %}
+  {{ data_table::data_table(
+      sort = Some(panel.sort), paging = Some(panel.paging),
+      region_id = Some("dlg-mine-region"), url = Some("/profile/delegations"), href_query = panel.link_query(), form_selector = Some("#dlg-mine-form"),
+      table_class = "table-dlg", empty_count_text = "", push_url = false,
+      head = head, body = body) }}
+</div>
+{% endmacro %}
+{{ delegations_mine_region(panel = panel) }}

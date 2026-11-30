@@ -1,0 +1,14 @@
+{% macro method_target(links, method, label, link_class) %}
+
+{% if let Some(href) = links.href(method) %}
+  <a class="{{ link_class }}" href="{{ href|href }}">{{ label|safe }}</a>
+{% else if let Some(action) = links.post_action() %}
+  <form method="post" action="{{ action }}">
+    {% for field in links.post_fields().iter() %}
+      <input type="hidden" name="{{ field.0 }}" value="{{ field.1 }}" />
+    {% endfor %}
+    <button class="{{ link_class }} method-target__button" type="submit"
+            name="method" value="{{ method }}">{{ label|safe }}</button>
+  </form>
+{% endif %}
+{% endmacro %}

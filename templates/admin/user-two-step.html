@@ -1,0 +1,85 @@
+{% macro user_two_step(card) %}
+
+<section class="card form-card" id="two-step">
+  <div class="card-header">
+    <h2 class="card-title">Two-step sign-in</h2>
+    <span class="section-meta">mfa</span>
+  </div>
+  <div class="card-body">
+    <div class="sub-block">
+      {% if card.has_factors() %}
+        <div class="table-responsive">
+          <table class="signin-table">
+            <thead><tr><th>Type</th><th>Name</th><th>Added</th><th>Last used</th><th class="row-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+              {% for f in card.factors.iter() %}
+                <tr>
+                  <td>{{ f.kind }}</td>
+                  <td>{{ f.name }}
+                    {% if !f.elsewhere.is_empty() %}
+                      <div class="small text-body-secondary text-warning">Added on {{ f.elsewhere }}, so it no longer works.</div>
+                    {% endif %}
+                  </td>
+                  <td>{{ f.added_on }}</td>
+                  <td>{{ f.last_used_on }}</td>
+                  <td class="row-actions">
+                    {% if card.unavailable.is_none() %}
+                      <button class="btn btn-ghost btn-sm" type="button" hx-post="{{ f.remove_path }}"
+                              hx-target="#two-step" hx-swap="outerHTML"
+                              hx-confirm="Remove &quot;{{ f.name }}&quot;? The user is signed out here.">Remove</button>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+              {% if let Some(backup_codes) = card.backup_codes %}
+                <tr>
+                  <td>Backup codes</td>
+                  <td colspan="4" class="text-muted">{{ backup_codes }}</td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small text-muted m-0">Not set up. Only the user can add a second factor.</p>
+      {% endif %}
+    </div>
+    {% if let Some(unavailable) = card.unavailable %}
+      <p class="small text-muted m-0">{{ unavailable }}</p>
+    {% else if card.has_factors() %}
+      <div class="sub-block">
+        <strong>Reset two-step sign-in</strong>
+        <p class="small text-muted mt-1">Removes every authenticator, passkey, security key and backup code and signs the user out here. Applications keep their own sessions.</p>
+        <div class="actions" style="margin-top: var(--space-3)">
+          <button class="btn btn-danger btn-sm" type="button" hx-post="/admin/users/{{ card.user_id }}/two-step/reset"
+                  hx-target="#two-step" hx-swap="outerHTML"
+                  hx-confirm="Reset two-step sign-in for this user?">Reset two-step</button>
+        </div>
+      </div>
+    {% endif %}
+    <div class="sub-block">
+      <strong>Recent security activity</strong>
+      {% if card.events.is_empty() %}
+        <p class="small text-muted mt-1">Nothing yet.</p>
+      {% else %}
+        <div class="table-responsive">
+          <table class="signin-table" style="margin-top: var(--space-2)">
+            <thead><tr><th>When</th><th>What</th><th>Detail</th><th>From</th></tr></thead>
+            <tbody>
+              {% for e in card.events.iter() %}
+                <tr>
+                  <td>{{ e.occurred_on }}</td>
+                  <td>{{ e.what }}</td>
+                  <td class="text-secondary">{{ e.detail }}</td>
+                  <td class="font-monospace">{{ e.source_ip }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endmacro %}
+{{ user_two_step(card = self) }}

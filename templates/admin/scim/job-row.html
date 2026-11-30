@@ -1,0 +1,88 @@
+{# One job row plus its hidden Details row. `expanded` stamps data-batch-child, which is how
+     collapsing knows which rows to drop — walking "until the next batch row" would eat a
+     following single-subject row instead. #}
+{% import "admin/wire-pane.html" as wire_pane %}
+{% macro job_row(job, base, page_num: i32, expanded: bool = false) %}
+<tr{{ expanded|attr("data-batch-child") }}>
+  <td>
+    {% if *expanded %}
+      <span class="text-body-tertiary">&#8627;</span>
+    {% else %}
+      <time datetime="{{ job.inserted_at }}">{{ job.inserted_at }}</time>
+    {% endif %}
+  </td>
+  <td>{{ job.kind }}</td>
+  {# Only when the IdP user still exists: an orphan job has no scope or attributes to report. #}
+  <td>
+    {% if let Some(user_id) = job.user_id %}
+      {# Hidden input, not hx-vals: a quote in the label would break out of the JSON string. #}
+      <input type="hidden" name="user" value="{{ user_id }}" />
+      <input type="hidden" name="subject" value="{{ job.subject_label }}" />
+      <button class="table-row-link" type="button"
+              hx-post="{{ base }}/subject-state" hx-include="closest td"
+              hx-target="#scim-subject-lookup-modal" hx-swap="innerHTML"
+              title="Show this account&#39;s provisioning state.">{{ job.subject_label }}</button>
+    {% else %}
+      {{ job.subject_label }}
+    {% endif %}
+  </td>
+  <td>
+    {# "queued" beside a past timestamp reads as "already started", and it is not. #}
+    <span class="badge {{ job.badge_class() }}"
+          title="{{ job.state_title() }}">
+      {{ job.state }}
+    </span>
+    {% if let Some(last_error) = job.last_error %}
+      <div class="small text-muted mt-1">{{ last_error }}{% if job.is_failed() %} &middot; attempt {{ job.attempt }} &middot; next retry <time datetime="{{ job.run_after }}" data-time="rel">{{ job.run_after }}</time>{% endif %}{% if job.is_rejected() %} &middot; not retrying{% endif %}</div>
+    {% endif %}
+    {% if job.is_queued() %}
+      {# run_after in the future is the open cancel window, in the past is overdue; neither
+           has been sent, which is what the second line says in either tense. Two lines, because
+           the relative time changes width on every poll and would shove the text sideways. #}
+      <div class="small text-muted mt-1">due <time datetime="{{ job.run_after }}" data-time="rel">{{ job.run_after }}</time></div>
+      <div class="small text-muted mt-1">nothing sent yet, the next sync picks it up</div>
+    {% endif %}
+  </td>
+  <td class="row-actions">
+    {% if job.last_request.is_some() || job.last_response.is_some() %}
+      <button class="btn btn-ghost btn-sm" type="button" data-job-toggle
+              title="Show the raw SCIM request and the SP response for this job.">Details</button>
+    {% endif %}
+    {# The filter form never learns which page is on screen, so the page rides along here or
+         the answer would drop the reader back to page 1. #}
+    {% if job.is_failed() || job.is_rejected() %}
+      <button class="btn btn-ghost btn-sm" type="button"
+              hx-post="{{ base }}/jobs/{{ job.id }}/retry" hx-include="#scim-activity-form"
+              hx-vals='{"page": {{ page_num }}}'
+              hx-target="#scim-activity-region" hx-swap="outerMorph"
+              title="{{ job.retry_title() }}">Retry now</button>
+    {% endif %}
+    {# Cancel is a pause, not a veto: the tick re-emits the op unless its cause changed, which
+         is what the confirm says. Not offered for REJECTED — that row is what stops the tick
+         planning the same doomed op again, so cancelling would release the hold. #}
+    {% if job.is_queued() || job.is_failed() %}
+      <button class="btn btn-ghost btn-sm" type="button"
+              hx-post="{{ base }}/jobs/{{ job.id }}/cancel" hx-include="#scim-activity-form"
+              hx-vals='{"page": {{ page_num }}}'
+              hx-target="#scim-activity-region" hx-swap="outerMorph"
+              hx-confirm="{{ job.cancel_confirm() }}">Cancel</button>
+    {% endif %}
+  </td>
+</tr>
+{% if job.last_request.is_some() || job.last_response.is_some() %}
+  <tr data-job-detail hidden{{ expanded|attr("data-batch-child") }}>
+    <td colspan="5">
+      <div class="job-detail">
+        <div class="grid-2">
+          {% if let Some(request) = job.last_request %}
+            {{ wire_pane::wire_pane(label = "Request", body = request) }}
+          {% endif %}
+          {% if let Some(response) = job.last_response %}
+            {{ wire_pane::wire_pane(label = "Response", body = response) }}
+          {% endif %}
+        </div>
+      </div>
+    </td>
+  </tr>
+{% endif %}
+{% endmacro %}

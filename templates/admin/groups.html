@@ -1,0 +1,82 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/groups-region.html" as groups_region %}
+{% call layout::layout(title = "Groups", current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "groups", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Groups</h1>
+          <p class="panel-lede">Group users by team, role, or function. Groups grant access to applications.</p>
+        </div>
+        <div class="cluster">
+          <a class="btn btn-primary btn-sm" href="/admin/groups/new">Create group</a>
+        </div>
+      </div>
+
+      <form id="groups-form" method="get" action="/admin/groups"
+            hx-get="/admin/groups" hx-target="#groups-region" hx-swap="outerHTML"
+            hx-push-url="true" hx-trigger="input changed delay:300ms, change">
+        <div class="toolbar-swap">
+        <div class="toolbar">
+          <div class="toolbar-search field">
+            <input class="form-control" type="search" name="q" placeholder="Search groups"
+                   value="{{ view.q }}" aria-label="Search groups" />
+          </div>
+          <div class="segmented" role="group" aria-label="Filter by kind">
+            <label class="segmented-item"><input type="radio" name="kind" value="all"{% if view.kind == "all" %} checked{% endif %} /><span data-label="All">All</span></label>
+            <label class="segmented-item"><input type="radio" name="kind" value="default"{% if view.kind == "default" %} checked{% endif %} /><span data-label="Default">Default</span></label>
+            <label class="segmented-item"><input type="radio" name="kind" value="system"{% if view.kind == "system" %} checked{% endif %} /><span data-label="System">System</span></label>
+            <label class="segmented-item"><input type="radio" name="kind" value="custom"{% if view.kind == "custom" %} checked{% endif %} /><span data-label="Custom">Custom</span></label>
+          </div>
+        </div>
+        <div class="bulkbar" data-bulk-bar data-max-all="{{ crate::domain::groups::MAX_BULK_GROUPS }}">
+          <span class="bulkbar-count" data-bulk-count></span>
+          <span class="bulkbar-note" data-bulk-note hidden></span>
+          <span class="bulkbar-spacer"></span>
+          <button class="btn btn-primary btn-sm" type="button" data-bulk-open="add">Add users</button>
+          <button class="btn btn-secondary btn-sm" type="button" data-bulk-open="remove">Remove users</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-bulk-clear>Clear</button>
+        </div>
+        </div>
+
+        {{ groups_region::groups_region(view = view, groups_use_two_step = groups_use_two_step) }}
+      </form>
+
+      {# Add users to, or remove them from, the selected groups. group-picking.js fills the
+           group ids (or all=true for every matching group) and the list's sort and page. #}
+      <dialog class="modal modal-wide" id="group-bulk-dialog" data-bulk-dialog aria-labelledby="group-bulk-title">
+        <div class="modal-header">
+          <h3 class="modal-title" id="group-bulk-title" data-bulk-title></h3>
+          <button class="btn-close" type="button" data-bulk-close aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <form id="group-bulk-form" onsubmit="return false">
+            <div class="chips" data-bulk-groups></div>
+            <select name="user" multiple data-bulk-users aria-label="Users" placeholder="Type a name or email"></select>
+            <p class="small text-body-secondary" data-bulk-preview aria-live="polite"></p>
+            <div class="alert alert-warning scim-impact" data-scim-impact role="status" hidden></div>
+            <input type="hidden" name="action" data-bulk-action />
+            <input type="hidden" name="all" data-bulk-all />
+            <input type="hidden" name="sort" data-bulk-sort />
+            <input type="hidden" name="dir" data-bulk-dir />
+            <input type="hidden" name="page" data-bulk-page-num />
+            <div data-bulk-ids></div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost btn-sm" type="button" data-bulk-close>Cancel</button>
+          <button class="btn btn-primary btn-sm btn-busy" type="button" data-bulk-submit disabled
+                  hx-post="/admin/groups/members" hx-include="#group-bulk-form, #groups-form"
+                  hx-target="#groups-region" hx-swap="outerHTML" hx-disable="this">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            <span data-busy-idle data-bulk-submit-label>Add</span>
+            <span data-busy-label>Saving&hellip;</span>
+          </button>
+        </div>
+      </dialog>
+    </main>
+  </div>
+  <script defer src="/group-picking.js"></script>
+{% endcall %}

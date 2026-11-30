@@ -1,0 +1,20 @@
+{% import "partials/icon.html" as icon %}
+{% macro account(hints) %}
+
+<section>
+  <div class="home-section-head">
+    <h2 class="home-section-title">Your account</h2>
+  </div>
+  <nav class="home-account" aria-label="Account">
+    <a class="home-shortcut" href="/profile"><span class="home-shortcut-icon" aria-hidden="true">{{ icon::icon(name = "user-round", size = 18) }}</span><span class="home-shortcut-label">Profile</span><span class="home-shortcut-hint">name, email</span></a>
+    <a class="home-shortcut {% if hints.security_warn %}home-shortcut-warn{% endif %}" href="/profile/security"><span class="home-shortcut-icon" aria-hidden="true">{{ icon::icon(name = "shield", size = 18) }}</span><span class="home-shortcut-label">Security</span><span class="home-shortcut-hint {% if hints.security_warn %}home-shortcut-hint-warn{% endif %}">{{ hints.security }}</span></a>
+    <a class="home-shortcut" href="/profile/session"><span class="home-shortcut-icon" aria-hidden="true">{{ icon::icon(name = "monitor", size = 18) }}</span><span class="home-shortcut-label">Sessions</span><span class="home-shortcut-hint">{{ hints.sessions }} active</span></a>
+    <a class="home-shortcut" href="/profile/applications"><span class="home-shortcut-icon" aria-hidden="true">{{ icon::icon(name = "grid", size = 18) }}</span><span class="home-shortcut-label">Applications</span><span class="home-shortcut-hint">apps used</span></a>
+    {% if let Some(shared) = hints.shared %}
+      <a class="home-shortcut" href="/profile/delegations"><span class="home-shortcut-icon" aria-hidden="true">{{ icon::icon(name = "share", size = 18) }}</span><span class="home-shortcut-label">Shared accounts</span><span class="home-shortcut-hint">{{ shared }}</span></a>
+    {% endif %}
+    <a class="home-shortcut" href="/profile/api-access"><span class="home-shortcut-icon" aria-hidden="true">{{ icon::icon(name = "key-round", size = 18) }}</span><span class="home-shortcut-label">API access</span><span class="home-shortcut-hint">{{ hints.api_grants }} {% if hints.api_grants == 1 %}token{% else %}tokens{% endif %}</span></a>
+    <a class="home-shortcut" href="/profile/mail-log"><span class="home-shortcut-icon" aria-hidden="true">{{ icon::icon(name = "mail", size = 18) }}</span><span class="home-shortcut-label">Mail log</span><span class="home-shortcut-hint">sent to you</span></a>
+  </nav>
+</section>
+{% endmacro %}

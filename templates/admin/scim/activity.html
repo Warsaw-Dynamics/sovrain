@@ -1,0 +1,76 @@
+{# Outer shell of the Activity tab. Everything the 3-second poll does not need lives HERE, not
+     in the region: the filter form (so the search input keeps focus and value across a refresh)
+     and the Tools pickers (so the org's whole user list is not re-queried and re-sent every
+     3 seconds). Both still drive the region below through hx-target. #}
+{% import "admin/scim/locked-note.html" as locked_note %}
+{% import "admin/scim/activity-region.html" as activity_region %}
+{% macro activity(view, tool_users) %}
+{% if view.locked %}
+  {{ locked_note::locked_note() }}
+{% endif %}
+<fieldset class="scim-gate"{{ view.locked|attr("disabled") }}>
+  <section class="card form-card">
+    <div class="card-header"><h3 class="card-title">Sync status &amp; activity</h3><span class="section-meta">scim.activity</span></div>
+    <div class="card-body">
+      <div>
+        <strong>Recent activity</strong>
+        <p class="small text-muted m-0 mt-1">Queued jobs wait 3 minutes before the worker picks them up &mdash; until then you can still cancel them here.</p>
+        <form id="scim-activity-form" class="cluster" onsubmit="return false" style="margin-top: var(--space-2)">
+          <div class="segmented" role="group" aria-label="Filter activity">
+            <label class="segmented-item"><input type="radio" name="filter" value="all"{{ (view.filter == "all")|attr("checked") }}
+                       hx-get="{{ view.activity_url() }}" hx-include="#scim-activity-form"
+                       hx-target="#scim-activity-region" hx-swap="outerMorph" /><span data-label="All">All</span></label>
+            <label class="segmented-item"><input type="radio" name="filter" value="failing"{{ (view.filter == "failing")|attr("checked") }}
+                       hx-get="{{ view.activity_url() }}" hx-include="#scim-activity-form"
+                       hx-target="#scim-activity-region" hx-swap="outerMorph" /><span data-label="{{ view.failing_label() }}">{{ view.failing_label() }}</span></label>
+            <label class="segmented-item"><input type="radio" name="filter" value="skipped"{{ (view.filter == "skipped")|attr("checked") }}
+                       hx-get="{{ view.activity_url() }}" hx-include="#scim-activity-form"
+                       hx-target="#scim-activity-region" hx-swap="outerMorph" /><span data-label="Skipped">Skipped</span></label>
+            <label class="segmented-item"><input type="radio" name="filter" value="ok"{{ (view.filter == "ok")|attr("checked") }}
+                       hx-get="{{ view.activity_url() }}" hx-include="#scim-activity-form"
+                       hx-target="#scim-activity-region" hx-swap="outerMorph" /><span data-label="OK">OK</span></label>
+          </div>
+          <input class="form-control" type="search" name="q"{{ view.q|attr("value") }} placeholder="Filter by user"
+                 hx-get="{{ view.activity_url() }}" hx-include="#scim-activity-form" hx-trigger="input changed delay:400ms"
+                 hx-target="#scim-activity-region" hx-swap="outerMorph" style="width: 13rem" />
+          <button class="btn btn-ghost btn-sm" type="button"
+                  hx-post="{{ view.base }}/jobs/retry-all" hx-include="#scim-activity-form"
+                  hx-target="#scim-activity-region" hx-swap="outerMorph"
+                  title="Re-queue every failing job immediately instead of waiting out its backoff — across all pages, not just this one.">Retry all failing</button>
+        </form>
+      </div>
+      {# The dialog element itself is permanent and only its contents are swapped. Two reasons:
+           it lives outside the polled region, so the 3 s morph cannot remove it mid-read; and
+           replacing an OPEN dialog wholesale leaves its entry in the browser's top layer behind,
+           which is what made the page unclickable after the first peek. #}
+      {# Empty on purpose: the fragment becomes its direct children, so the dialog's flex column
+           can make .modal-body the single scroller and keep the footer pinned. #}
+      <dialog class="modal modal-wide" id="scim-subject-lookup-modal"></dialog>
+      {{ activity_region::activity_region(view = view) }}
+      {# Read-only on purpose. An on-demand push used to sit beside this and was dropped: the
+           only thing it was good for is proving the pipeline, which "Test with user" on the
+           Connection tab does without writing a real person into the SP. #}
+      <div style="margin-top: var(--space-3)">
+        <strong>Tools</strong>
+        <div style="margin-top: var(--space-2)">
+          <span class="small text-body-secondary" style="font-weight: 600">Look up a user</span>
+          <p class="small text-muted m-0 mt-1">What the SP knows about any account &mdash; including ones provisioned by a batch change with no individual log entry, and ones the scope has stopped covering.</p>
+          <div class="actions actions-field" style="margin-top: var(--space-2)">
+            <select class="scim-user-picker js-searchable" id="scim-lookup-user" name="user"
+                    data-placeholder="Search user…">
+              <option value=""></option>
+              {% for u in tool_users.iter() %}
+                <option value="{{ u.id }}">{{ u.label }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-secondary btn-sm" type="button"
+                    hx-post="{{ view.base }}/lookup" hx-include="#scim-lookup-user"
+                    hx-target="#scim-lookup-slot" hx-swap="innerHTML">Check</button>
+          </div>
+          <div id="scim-lookup-slot"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</fieldset>
+{% endmacro %}

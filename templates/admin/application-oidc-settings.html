@@ -1,0 +1,46 @@
+{% import "admin/checkbox-field.html" as checkbox_field %}
+{% import "admin/save-indicator.html" as save_indicator %}
+{% macro application_oidc_settings(client, scope_releases, out_of_band: bool = false) %}
+{% let base = "/admin/applications/" ~ client.application_id %}
+{% let confidential = client.client_type == crate::oidc::ClientType::Confidential %}
+<div id="oidc-settings-region"{{ out_of_band|attr("hx-swap-oob") }}>
+  <form class="form">
+    <div class="field" data-save-scope>
+      <label class="form-label">Scopes {{ save_indicator::save_indicator() }}</label>
+      {% for r in scope_releases.iter() %}
+        {% let mandatory = r.scope == "openid" %}
+        <label class="checkbox-row">
+          <input type="checkbox" name="scope" value="{{ r.scope }}"{{ (mandatory || client.has_scope(r.scope))|attr("checked") }}{{ mandatory|attr("disabled") }}
+                 hx-post="{{ base }}/oidc/settings" hx-trigger="change" hx-include="closest form" hx-swap="none" />
+          <span><code class="code-inline">{{ r.scope }}</code> <span class="text-muted">{{ r.description }}</span><span class="text-muted fst-italic">{% for claim in r.extra_claims.iter() %}, {{ claim }}{% endfor %}</span></span>
+        </label>
+      {% endfor %}
+      <span class="form-text">openid is always sent — without it the request is plain OAuth, with no ID token.</span>
+    </div>
+
+    {% let consent_label %}<strong>Ask the user for consent</strong> before the first sign-in{% endlet %}
+    {{ checkbox_field::checkbox_field(name = "require_consent", checked = client.require_consent,
+        label = consent_label,
+        post = base ~ "/oidc/settings",
+        hint = Some("Asked once and remembered, until the application starts requesting more than it was allowed.")) }}
+    {% let pkce_label %}<strong>Require PKCE</strong>{% endlet %}
+    {% if confidential %}
+    {{ checkbox_field::checkbox_field(name = "require_pkce", checked = client.require_pkce,
+        label = pkce_label,
+        post = base ~ "/oidc/settings") }}
+    {% else %}
+    {{ checkbox_field::checkbox_field(name = "require_pkce", checked = client.require_pkce,
+        label = pkce_label,
+        post = base ~ "/oidc/settings",
+        disabled = true,
+        hint = Some("Forced on: PKCE is all that proves a public client's identity.")) }}
+    {% endif %}
+    {% let refresh_label %}<strong>Allow refresh tokens</strong>{% endlet %}
+    {{ checkbox_field::checkbox_field(name = "allow_refresh_tokens", checked = client.allow_refresh_tokens,
+        label = refresh_label,
+        post = base ~ "/oidc/settings",
+        hint = Some("Lets this application renew without the browser, for as long as the sign-in lasts. Signing out takes them with it.")) }}
+  </form>
+</div>
+{% endmacro %}
+{{ application_oidc_settings(client = client, scope_releases = scope_releases) }}

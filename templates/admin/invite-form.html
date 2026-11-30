@@ -1,0 +1,184 @@
+{% macro invite_form(csrf_token, form, group: Option<&crate::domain::groups::Group> = None) %}
+
+{# Every button re-posts the whole form (text, file, and the entry and name inputs of each row), so text typed but not yet added
+     is merged rather than lost when a row is removed. htmx 4 does not inherit, hence repeated hx-*.
+     Invite lifts htmx's 60 s default timeout: an aborted request would lose the one-time links.
+     A refresh is abortable and Invite replaces it, so a refresh never lands after Invite; invite-form.js keeps the
+     form inert while either is in flight. Field ids come from the row's address, not its position. #}
+<div id="invite-panel" class="vstack gap-3">
+  <header class="page-header">
+    <div class="page-header-top">
+      <span class="avatar avatar-lg">+</span>
+      <div class="page-header-text">
+        <h1 class="page-header-title">Invite users</h1>
+        <div class="page-header-meta">
+          <span>Emails get a magic-link invitation. Logins are created without email &mdash; you get a one-time link to share.</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <form class="vstack gap-3" method="post" action="/admin/users/invite" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+    {% if let Some(group) = group %}
+      <input type="hidden" name="group" value="{{ group.id }}" />
+      <div class="alert alert-info">Everyone you invite here also joins <strong>{{ group.name }}</strong>.</div>
+    {% endif %}
+
+    <section class="card form-card">
+      <div class="card-header">
+        <h2 class="card-title">Add people</h2>
+        <span class="section-meta">up to 100 per batch</span>
+      </div>
+      <div class="card-body">
+        <details class="accordion accordion-item">
+          <summary class="accordion-button">Which formats work?</summary>
+          <div class="accordion-body">
+            <table class="table invite-formats">
+              <tbody>
+                <tr>
+                  <th scope="row">List</th>
+                  <td><code class="code-inline">grace@hopper.dev, alan@turing.org; jane.doe</code>
+                    <div>Commas, semicolons, tabs or new lines.</div></td>
+                </tr>
+                <tr>
+                  <th scope="row">Address list</th>
+                  <td><code class="code-inline">Jan Kowalski &lt;jan@firma.pl&gt;; "Nowak, Anna" &lt;anna@firma.pl&gt;</code>
+                    <div>Copied from the To field in Outlook or Gmail.</div></td>
+                </tr>
+                <tr>
+                  <th scope="row">Spreadsheet</th>
+                  <td><pre class="cert-pem font-monospace">Name,Email
+Jan Kowalski,jan@firma.pl</pre>
+                    <div>A header row with an Email and a Name column. Outlook and Google exports work.</div>
+                    <div>No header: cells copied from a sheet, the name before the address.</div></td>
+                </tr>
+                <tr>
+                  <th scope="row">vCard (.vcf)</th>
+                  <td>Contacts from Outlook, Google or a phone: name and first email.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Logins</th>
+                  <td><code class="code-inline">jane.doe</code>
+                    <div>No <code class="code-inline">@</code>. You get a one-time link to hand over.</div></td>
+                </tr>
+              </tbody>
+            </table>
+            <div>No name? It comes from the address: <code class="code-inline">jan.kowalski@</code> gives <em>Jan Kowalski</em>.</div>
+          </div>
+        </details>
+        <div class="field">
+          <label class="form-label" for="invite-text">Emails, logins or contacts</label>
+          <textarea class="form-control form-control-code" id="invite-text" name="text" rows="4" {% if form.is_empty() %}autofocus{% endif %}
+                    placeholder="grace@hopper.dev, alan@turing.org&#10;Jane Doe &lt;jane@doe.dev&gt;&#10;jane.doe"
+                    hx-post="/admin/users/invite/entries" hx-trigger="keydown[ctrlKey&&key=='Enter']"
+                    hx-encoding="multipart/form-data" hx-include="closest form" hx-sync="closest form:abort" hx-target="#invite-panel" hx-swap="outerHTML"></textarea>
+          <span class="form-text">Paste from Outlook, Gmail or a sheet. With <code class="code-inline">@</code> an email, without a login. <span class="kbd">Ctrl</span>+<span class="kbd">Enter</span> adds.</span>
+        </div>
+        <div class="field">
+          <label class="form-label" for="invite-file">Or upload a file</label>
+          <input class="form-control" type="file" id="invite-file" name="file" accept=".csv,.tsv,.txt,.vcf"
+                 hx-post="/admin/users/invite/entries" hx-trigger="change" hx-encoding="multipart/form-data"
+                 hx-include="closest form" hx-sync="closest form:abort" hx-target="#invite-panel" hx-swap="outerHTML" />
+          <span class="form-text">.csv, .tsv, .txt or .vcf, up to 1 MB. From Excel, use <em>Save as &rarr; CSV</em>. <a href="/invite-template.csv" download>Download a CSV template</a></span>
+        </div>
+        {% if form.has_notice() %}
+          <div class="alert alert-info">{{ form.notice }}</div>
+        {% endif %}
+        {% if form.not_added > 0 %}
+          <div class="alert alert-warning">{{ form.not_added }} {% if form.not_added == 1 %}entry{% else %}entries{% endif %} not added: a batch holds at most 100, and an entry at most 254 characters.</div>
+        {% endif %}
+        <div class="actions">
+          <button class="btn btn-secondary btn-sm" type="button"
+                  hx-post="/admin/users/invite/entries" hx-encoding="multipart/form-data" hx-include="closest form"
+                  hx-sync="closest form:abort" hx-target="#invite-panel" hx-swap="outerHTML">Add to list</button>
+          <span class="invite-updating" aria-live="polite"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Updating list&hellip;</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card form-card">
+      <div class="card-header">
+        <h2 class="card-title">To invite</h2>
+        <span class="section-meta"><span class="invite-updating" aria-hidden="true"><span class="spinner-border spinner-border-sm"></span>Updating&hellip;</span>{{ form.rows.len() }} / 100 &middot; {{ form.ready_count }} ready</span>
+      </div>
+      <div class="card-body">
+        {% if form.is_empty() %}
+          <p class="small text-muted m-0">Nothing yet. Paste emails, logins or contacts above, or upload a file, and press <em>Add to list</em>.</p>
+        {% else %}
+          <div class="table-responsive">
+          <table class="table invite-table">
+            <thead>
+              <tr><th>Email or login</th><th>Full name</th><th>Type</th><th>Status</th><th class="row-actions">&nbsp;</th></tr>
+            </thead>
+            <tbody>
+              {% for row in form.rows.iter() %}
+                <tr>
+                  <td>
+                    <input class="form-control form-control-code" type="text" id="invite-entry-{{ row.key }}"
+                           name="entry" value="{{ row.value }}" maxlength="254"
+                           aria-label="Email or login of row {{ row.index + 1 }}"
+                           hx-post="/admin/users/invite/entries" hx-trigger="change" hx-encoding="multipart/form-data"
+                           hx-include="closest form" hx-sync="closest form:abort" hx-target="#invite-panel" hx-swap="outerHTML" />
+                  </td>
+                  <td>
+                    <input class="form-control" type="text" id="invite-name-{{ row.key }}"
+                           name="name" value="{{ row.name }}" maxlength="200" placeholder="optional" aria-label="Full name of {{ row.value }}" />
+                  </td>
+                  <td><span class="chip">{{ row.kind }}</span></td>
+                  <td>
+                    <span class="badge {{ row.badge_class }}">{{ row.status_label }}</span>
+                    {% if row.has_reason() %}
+                      <div class="small text-muted">{{ row.reason }}</div>
+                    {% endif %}
+                  </td>
+                  <td class="row-actions">
+                    <button class="btn btn-ghost btn-sm" type="button" aria-label="Remove {{ row.value }}"
+                            hx-post="/admin/users/invite/entries" hx-encoding="multipart/form-data" hx-include="closest form"
+                            hx-vals='{"remove": {{ row.index }}}' hx-sync="closest form:abort"
+                            hx-target="#invite-panel" hx-swap="outerHTML">&times;</button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          </div>
+          <div class="actions">
+            {% if form.has_problems() %}
+              <button class="btn btn-ghost btn-sm" type="button"
+                      hx-post="/admin/users/invite/entries" hx-encoding="multipart/form-data" hx-include="closest form"
+                      hx-vals='{"prune": "problems"}' hx-sync="closest form:abort"
+                      hx-target="#invite-panel" hx-swap="outerHTML">Remove entries with problems</button>
+            {% endif %}
+            <button class="btn btn-ghost btn-sm" type="button"
+                    hx-get="/admin/users/invite{% if let Some(group) = group %}?group={{ group.id }}{% endif %}" hx-sync="closest form:abort" hx-target="#invite-panel" hx-swap="outerHTML">Clear list</button>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <div class="save-bar">
+      <span class="save-bar-message">
+        {% if form.has_nothing_ready() %}
+          Add at least one valid entry.
+        {% else %}
+          {{ form.email_count }} email invitation(s) &middot; {{ form.login_count }} login(s) with one-time link. Entries with problems are skipped.
+        {% endif %}
+      </span>
+      <div class="save-bar-actions">
+        <a class="btn btn-ghost btn-sm" href="/admin/users">Cancel</a>
+        <button class="btn btn-primary btn-sm btn-busy" type="button"
+                hx-post="/admin/users/invite" hx-encoding="multipart/form-data" hx-include="closest form"
+                hx-sync="closest form:replace" hx-target="#invite-panel" hx-swap="outerHTML" hx-disable="this"
+                hx-config='{"timeout": "10m"}'
+                {% if form.has_nothing_ready() %}disabled{% endif %}>
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          <span data-busy-idle>Invite {{ form.ready_count }}</span>
+          <span data-busy-label>Inviting&hellip;</span>
+        </button>
+      </div>
+    </div>
+  </form>
+</div>
+{% endmacro %}
+{{ invite_form(csrf_token = csrf_token, form = form, group = group.as_ref()) }}

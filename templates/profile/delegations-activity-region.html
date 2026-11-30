@@ -1,0 +1,30 @@
+{% import "partials/table/data-table.html" as data_table %}
+{% macro delegations_activity_region(panel) %}
+
+{# Refreshes itself whenever the page changes a delegation, so the trail shows the change at once. #}
+<div id="dlg-activity-region" data-show-search="{{ panel.show_search }}"
+     hx-get="/profile/delegations" hx-include="#dlg-activity-form" hx-swap="outerHTML"
+     hx-trigger="delegations-changed from:body">
+  {% let head %}<th>What happened</th><th>Application</th><th>When</th><th>IP</th>{% endlet %}
+  {% let body %}
+        {% if panel.rows.is_empty() %}
+          <tr><td colspan="4" class="table-empty">{% if panel.is_filtered() %}Nothing matches.{% else %}No activity yet.{% endif %}</td></tr>
+        {% else %}
+          {% for e in panel.rows.iter() %}
+            <tr>
+              <td>{% for part in e.text.iter() %}{% if part.strong %}<strong>{{ part.text }}</strong>{% else %}{{ part.text }}{% endif %}{% endfor %}</td>
+              <td>{{ e.application }}</td>
+              <td class="font-monospace"><time data-time="profile" datetime="{{ e.when_iso }}">{{ e.when_text }}</time></td>
+              <td class="font-monospace">{{ e.ip }}</td>
+            </tr>
+          {% endfor %}
+        {% endif %}
+  {% endlet %}
+  {{ data_table::data_table(
+      sort = Some(panel.sort), paging = Some(panel.paging),
+      region_id = Some("dlg-activity-region"), url = Some("/profile/delegations"), href_query = panel.link_query(), form_selector = Some("#dlg-activity-form"),
+      table_class = "table-dlg", empty_count_text = "", push_url = false,
+      head = head, body = body) }}
+</div>
+{% endmacro %}
+{{ delegations_activity_region(panel = panel) }}

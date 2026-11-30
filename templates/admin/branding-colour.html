@@ -1,0 +1,19 @@
+{% macro branding_colour(label, name, value, error, presets) %}
+
+<div class="color-field" data-branding-colour="{{ name }}">
+  <div class="color-field-box">
+    <label class="color-field-swatch" title="Pick a colour" style="background: {{ value }}" data-branding-swatch>
+      <input type="color" value="{{ value }}" aria-label="{{ label }} picker" data-branding-picker />
+    </label>
+    <input class="color-field-hex" name="{{ name }}" value="{{ value }}" aria-label="{{ label }}" maxlength="7"
+           pattern="#[0-9a-fA-F]{6}" spellcheck="false" data-branding-hex />
+  </div>
+  <div class="color-field-presets">
+    {% for preset in presets.split(',') %}
+      <button type="button" class="color-field-preset" style="background: {{ preset }}" title="{{ preset }}"
+              data-branding-preset="{{ preset }}" aria-label="{{ preset }}"></button>
+    {% endfor %}
+  </div>
+  {% if !error.is_empty() %}<span class="invalid-feedback d-block">{{ error }}</span>{% endif %}
+</div>
+{% endmacro %}

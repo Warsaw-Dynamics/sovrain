@@ -1,0 +1,31 @@
+{% import "partials/key-kind-icon.html" as key_kind_icon %}
+{% macro security_key_column(kind, keys, empty_text, add_action: Option<&str> = None, csrf_token = "") %}
+
+<div class="key-column">
+  <h4 class="key-column__title">
+    {{ key_kind_icon::key_kind_icon(kind = kind, css_class = "key-column__icon") }}
+    {{ kind.plural() }}
+  </h4>
+  {% if keys.is_empty() %}
+    <p class="small text-muted m-0">{{ empty_text }}</p>
+  {% else %}
+    <ul class="key-column__list">
+      {% for k in keys.iter() %}
+        <li>
+          <span class="key-column__name">{{ k.name }}</span>
+          <span class="key-column__meta">{{ k.usage }}</span>
+          {% if !k.elsewhere.is_empty() %}
+            <span class="key-column__meta text-warning">Added on {{ k.elsewhere }}, so it no longer works. Add it again.</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if let Some(add_action) = add_action %}
+    <form class="form key-column__form" method="post" action="{{ add_action }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+      <button class="btn btn-primary w-100" type="submit">Add a {{ kind.noun() }}</button>
+    </form>
+  {% endif %}
+</div>
+{% endmacro %}

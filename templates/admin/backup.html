@@ -1,0 +1,181 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% call layout::layout(title = "Backup", current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "backup", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Backup</h1>
+          <p class="panel-lede">Export the whole organization &mdash; users, groups, attributes, applications and
+            signing keys &mdash; or replace it with an export from here or another instance.</p>
+        </div>
+      </div>
+
+      <form class="card form-card backup-card" method="post" action="/admin/backup/export">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        <div class="card-header">
+          <h2 class="card-title">Export</h2>
+          <span class="section-meta">backup.export</span>
+        </div>
+        <div class="card-body">
+          {% if !problems.export.is_empty() %}
+            <div class="alert alert-danger">
+              {% for problem in problems.export %}<p class="m-0">{{ problem }}</p>{% endfor %}
+            </div>
+          {% endif %}
+          <div class="field">
+            <span class="form-label">Encryption</span>
+            <div class="vstack" style="gap: var(--space-2)">
+              <label class="checkbox-row">
+                <input type="radio" name="encryption" value="AGE" checked data-encryption-radio />
+                <span>Encrypt to an age public key</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="radio" name="encryption" value="NONE" data-encryption-radio />
+                <span>No encryption</span>
+              </label>
+            </div>
+          </div>
+          <div class="field" data-encryption-panel="AGE">
+            <label class="form-label" for="recipient">age public key</label>
+            <input class="form-control font-monospace" id="recipient" name="recipient" type="text" autocomplete="off"
+                   spellcheck="false" placeholder="age1…" value="{{ problems.recipient }}" />
+            <span class="form-text">Paste the import key shown on the Backup page of the organization you will import
+              into, or your own key from <code class="code-inline">age-keygen</code>.</span>
+          </div>
+          <div class="field" data-encryption-panel="NONE" hidden>
+            <div class="alert alert-warning">The file will contain the private signing keys, SCIM tokens and password
+              hashes of this organization in plain text.</div>
+            <label class="checkbox-row">
+              <input type="checkbox" name="acknowledgePlaintext" required disabled />
+              <span>I understand this file contains the private signing keys and SCIM tokens of this organization.
+                Anyone holding it can impersonate this identity provider.</span>
+            </label>
+          </div>
+          <div class="field">
+            <label class="form-label" for="export-password">Your password</label>
+            <input class="form-control" id="export-password" name="password" type="password" autocomplete="current-password" required />
+          </div>
+        </div>
+        <div class="card-footer">
+          <button class="btn btn-primary" type="submit">Export</button>
+        </div>
+      </form>
+
+      {% if let Some((recipient, expires_at)) = import_key %}
+        <section class="card form-card backup-card">
+          <div class="card-header">
+            <h2 class="card-title">Import</h2>
+            <span class="section-meta">owners only</span>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <span class="form-label">Import key</span>
+              <div class="actions actions-field">
+                <code class="code-inline backup-key" title="{{ recipient }}">{{ recipient }}</code>
+                <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ recipient }}">Copy</button>
+                <form method="post" action="/admin/backup/import-key">
+                  <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+                  <button class="btn btn-ghost btn-sm" type="submit">New key</button>
+                </form>
+              </div>
+              <span class="form-text">Paste it into <em>Export</em> on the instance you are importing from. Valid until
+                <time datetime="{{ expires_at }}">{{ expires_at }}</time>.</span>
+            </div>
+          </div>
+          <form method="post" action="/admin/backup/import" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            <div class="card-body backup-card-import">
+              <div class="alert alert-warning">Replaces all users, groups, attributes, applications, signing keys and custom
+                domains of this organization with the backup's. Everyone, you included, is signed out and signs in with
+                the passwords from the backup. The address and the plan stay.</div>
+              {% if !problems.import.is_empty() %}
+                <div class="alert alert-danger">
+                  <p class="m-0">This backup cannot be imported:</p>
+                  <ul class="m-0">{% for problem in problems.import %}<li>{{ problem }}</li>{% endfor %}</ul>
+                </div>
+              {% endif %}
+              <div class="field">
+                <span class="form-label">Backup file</span>
+                <label class="upload-file" data-upload-file>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+                  <span class="upload-file-action">Choose file</span>
+                  <span class="upload-file-name" data-upload-file-name>No file chosen</span>
+                  <input id="bundle" name="bundle" type="file" accept=".json,.age,application/json" required />
+                </label>
+                <span class="form-text"><code class="code-inline">.json.age</code> encrypted to the import key above, or a plain <code class="code-inline">.json</code>. Up to 50 MB.</span>
+                <span class="form-text">Encrypted with your own key? Decrypt first: <code class="code-inline">age -d -i backup.key org.json.age &gt; org.json</code></span>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label class="form-label" for="confirm-slug">Type <code class="code-inline">{{ slug }}</code> to confirm</label>
+                  <input class="form-control" id="confirm-slug" name="confirmSlug" type="text" autocomplete="off" required />
+                </div>
+                <div class="field">
+                  <label class="form-label" for="import-password">Your password</label>
+                  <input class="form-control" id="import-password" name="password" type="password" autocomplete="current-password" required />
+                </div>
+              </div>
+            </div>
+            <div class="card-footer">
+              <button class="btn btn-danger" type="submit">Import and replace everything</button>
+            </div>
+          </form>
+        </section>
+      {% endif %}
+
+      <div class="section-header backup-recent">
+        <h2 class="section-title">Recent</h2>
+        <span class="section-meta">backup_events</span>
+      </div>
+      <div class="table-responsive table-card">
+      <table class="signin-table">
+        <thead><tr><th>When</th><th>Action</th><th>By</th><th>Encryption</th><th>Version</th></tr></thead>
+        <tbody>
+          {% for event in events %}
+            <tr>
+              <td class="font-monospace"><time datetime="{{ event.occurred_at }}">{{ event.occurred_at }}</time></td>
+              <td>{{ event.action }}</td>
+              <td>{{ event.actor }}</td>
+              <td class="font-monospace">
+                {% if event.encrypted %}
+                  {{ event.recipient }}
+                {% else %}
+                  <span class="badge text-bg-warning">plaintext</span>
+                {% endif %}
+              </td>
+              <td class="font-monospace">{{ event.bundle_version }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <p class="small text-muted">Not included in a backup: sessions, consents, refresh tokens, sign-in history and
+        SCIM sync state. After an import everyone signs in again and SCIM runs a full resync.</p>
+    </main>
+  </div>
+  <script>
+    (function () {
+      // The dashed file box shows the picked file's name in place of the native control.
+      document.querySelectorAll('[data-upload-file]').forEach(function (box) {
+        var input = box.querySelector('input[type=file]');
+        var name = box.querySelector('[data-upload-file-name]');
+        input.addEventListener('change', function () {
+          var file = input.files[0];
+          name.textContent = file ? file.name : 'No file chosen';
+          box.classList.toggle('is-picked', !!file);
+        });
+      });
+      document.querySelectorAll('[data-encryption-radio]').forEach(function (radio) {
+        radio.addEventListener('change', function () {
+          document.querySelectorAll('[data-encryption-panel]').forEach(function (panel) {
+            panel.hidden = panel.dataset.encryptionPanel !== radio.value;
+            // A hidden required input would block submission.
+            panel.querySelectorAll('input').forEach(function (input) { input.disabled = panel.hidden; });
+          });
+        });
+      });
+    })();
+  </script>
+{% endcall %}

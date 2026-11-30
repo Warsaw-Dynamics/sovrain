@@ -1,0 +1,21 @@
+{% import "partials/icon.html" as icon %}
+{% macro tile_body(tile) %}
+
+<span class="home-tile-mark" aria-hidden="true">{{ tile.monogram }}</span>
+<span class="home-tile-text">
+  <span class="home-tile-name">{{ tile.app.name }}</span>
+  {% if let Some(description) = tile.description() %}
+    <span class="home-tile-desc">{{ description }}</span>
+  {% endif %}
+  <span class="home-tile-foot">
+    {% if tile.is_shared_only() %}
+      shared with you
+    {% else if let Some(last_opened_at) = tile.last_opened_at %}
+      opened <time datetime="{{ last_opened_at }}" data-time="rel">{{ last_opened_at }}</time>
+    {% else %}
+      not opened yet
+    {% endif %}
+  </span>
+</span>
+<span class="home-tile-go" aria-hidden="true">{{ icon::icon(name = "arrow-up-right", size = 18) }}</span>
+{% endmacro %}

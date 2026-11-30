@@ -1,0 +1,87 @@
+{% import "admin/aliases.html" as aliases %}
+{% import "admin/add-panel.html" as add_panel %}
+{% import "partials/icon.html" as icon %}
+{% macro application_acs(view, oob: bool = false) %}
+{% let base = "/admin/applications/" ~ view.app.id %}
+<div id="acs-region"{% if *oob %} hx-swap-oob="outerHTML"{% endif %}>
+  <div class="card-strip">
+    {{ aliases::aliases(names = "Reply URL|Single Sign-On URL|Consumer URL|Recipient URL|SAML Assertion Consumer Endpoint") }}
+  </div>
+  <div class="table-responsive">
+  <table class="map-table table-flush acs-table">
+    <thead>
+      <tr>
+        <th class="acs-table-default">Default</th>
+        <th class="acs-table-index">Index</th>
+        <th class="acs-table-binding">Binding</th>
+        <th>Location</th>
+        <th class="acs-table-source">Source</th>
+        <th class="row-actions"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in view.acs.iter() %}
+        <tr>
+          <td>
+            {% if e.is_default %}
+              <span class="badge text-bg-success badge-nodot">Default</span>
+            {% else %}
+              <form method="post" action="{{ base }}/acs/{{ e.id }}/default" style="display:inline">
+                <input type="radio" name="acs-default" aria-label="Make this the default ACS" title="Make default"
+                       hx-post="{{ base }}/acs/{{ e.id }}/default" hx-target="#acs-region" hx-swap="outerHTML" />
+              </form>
+            {% endif %}
+          </td>
+          <td class="font-monospace text-muted">{{ e.acs_index }}</td>
+          <td class="font-monospace text-secondary">{{ e.binding.as_str().replace("_", "-") }}</td>
+          <td class="font-monospace">{{ e.location }}</td>
+          <td class="text-muted acs-table-source-value">{{ e.source.as_str().to_lowercase() }}</td>
+          <td class="row-actions">
+            <button class="btn-icon" type="button"
+                    hx-post="{{ base }}/acs/{{ e.id }}/remove" hx-target="#acs-region" hx-swap="outerHTML"
+                    aria-label="Remove ACS URL {{ e.location }}" title="Remove this ACS entry">{{ icon::icon(name = "trash") }}</button>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if view.acs.is_empty() %}
+    <div class="empty-state">
+      <span class="empty-state-icon" aria-hidden="true">{{ icon::icon(name = "file", size = 18) }}</span>
+      <span class="empty-state-title">No ACS URLs</span>
+      <span class="empty-state-text">Add the URL where the service provider receives assertions, or import its metadata.</span>
+    </div>
+  {% endif %}
+  {% let fields %}
+        <div class="field acs-form-index">
+          <label class="form-label" for="acs-new-index">Index</label>
+          <input class="form-control form-control-code" id="acs-new-index" type="number" name="index" min="0" value="{{ view.acs.len() }}" />
+        </div>
+        <div class="field acs-form-binding">
+          <label class="form-label" for="acs-new-binding">Binding</label>
+          <select class="form-select form-control-code" id="acs-new-binding" name="binding">
+            {% for b in crate::saml::AcsBinding::ALL %}
+              <option value="{{ b.as_str() }}">{{ b.as_str().replace("_", "-") }}</option>
+            {% endfor %}
+          </select>
+          <span class="form-text">How the SP receives the assertion.</span>
+        </div>
+        <div class="field acs-form-location">
+          <label class="form-label" for="acs-new-location">Location</label>
+          <input class="form-control form-control-code" id="acs-new-location" type="url" name="location"
+                 placeholder="https://app.example.com/saml/acs" />
+          <span class="form-text">Where the SP receives assertions. Must start with https://</span>
+        </div>
+  {% endlet %}
+  {{ add_panel::add_panel(
+      label = "Add ACS URL",
+      title = Some("New ACS URL"),
+      submit_label = "Add URL",
+      form_id = "add-acs-form",
+      post = base ~ "/acs",
+      target = "#acs-region",
+      fields = fields) }}
+</div>
+{% endmacro %}
+{{ application_acs(view = view, oob = false) }}

@@ -1,0 +1,42 @@
+{% import "layout.html" as layout %}
+{% import "partials/header-account.html" as header_account %}
+{% import "partials/icon.html" as icon %}
+{% import "home/hero.html" as hero %}
+{% import "home/apps.html" as apps %}
+{% import "home/account.html" as account %}
+{% import "home/admin.html" as admin %}
+{% call layout::layout(
+    title = "Home",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  {% if let Some(current_user) = page.current_user %}
+  <main class="home">
+    {# The home page drops the header, so its account menu (settings, theme, sign out) comes along here. #}
+    <div class="home-account-slot">
+      {{ header_account::header_account(current_user = current_user, current_theme = page.current_theme, csrf_token = page.csrf_token) }}
+    </div>
+    {{ hero::hero(home = home) }}
+    {% if home.nudge.is_raised() %}
+      <div class="alert alert-warning home-nudge" role="status">
+        <span><strong>{{ home.nudge.title() }}</strong> {{ home.nudge.text() }}</span>
+        <a class="btn btn-sm btn-primary" href="/profile/security">{{ home.nudge.action() }}</a>
+      </div>
+    {% endif %}
+    {{ apps::apps(home = home, csrf_token = page.csrf_token) }}
+    {{ account::account(hints = home.hints) }}
+    {% if let Some(stats) = home.admin %}
+      {{ admin::admin(admin = stats) }}
+    {% endif %}
+    <div class="home-signed-in">
+      <span class="home-signed-in-login">{{ current_user.login }}</span>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        <button class="home-signed-in-out" type="submit">{{ icon::icon(name = "log-out", size = 14) }} Sign out</button>
+      </form>
+    </div>
+  </main>
+  <script src="/webjars/idp-theme/2.0.0/bg-mix.js"></script>
+  <script defer src="/home-filter.js"></script>
+  {% endif %}
+{% endcall %}

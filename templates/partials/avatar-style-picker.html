@@ -1,0 +1,12 @@
+{% macro avatar_style_picker(selected) %}
+
+<div class="avatar-style-picker" role="radiogroup" aria-label="Default avatar style">
+  {% for style in crate::domain::avatars::AvatarStyle::ALL %}
+    <label class="avatar-style-option">
+      <input type="radio" name="avatarStyle" value="{{ style.slug() }}"{% if style.slug() == selected.slug() %} checked{% endif %} />
+      <span class="avatar avatar-xl" aria-hidden="true">{{ style.preview()|safe }}</span>
+      <span>{{ style.label() }}</span>
+    </label>
+  {% endfor %}
+</div>
+{% endmacro %}

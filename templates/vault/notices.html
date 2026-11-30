@@ -1,0 +1,50 @@
+{% import "layout.html" as layout %}
+{% call layout::layout(
+    title = "Third-party notices",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  <main class="vault vstack gap-3">
+    <header class="vault__header">
+      <a class="small" href="/vault">← Passwords</a>
+      <h1 class="vault__title">Third-party notices</h1>
+      <p class="vault__subtitle">The password manager is built with the open source work below. The full licence texts are at the top of the files that carry each part.</p>
+    </header>
+
+    <section class="vstack gap-2">
+      <h2 class="h5 m-0">Code and artwork served to your browser</h2>
+      <div class="table-responsive table-card">
+        <table class="table">
+          <thead><tr><th>Component</th><th>Version</th><th>Licence</th><th>Copyright</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td><a href="https://lucide.dev" rel="noopener noreferrer">Lucide</a> icon shapes</td><td>0.460.0</td><td>ISC</td><td>Lucide Contributors; portions Cole Bemis (Feather, MIT)</td><td><code>vault/icons.js</code></td></tr>
+            <tr><td><a href="https://www.radix-ui.com/colors" rel="noopener noreferrer">Radix Colors</a> icon colours</td><td>3.0.0</td><td>MIT</td><td>Radix</td><td><code>styles.css</code></td></tr>
+            <tr><td><a href="https://paulmillr.com/noble/" rel="noopener noreferrer">@noble/post-quantum</a></td><td>0.7.1</td><td>MIT</td><td>Paul Miller</td><td><code>vault/vendor.js</code></td></tr>
+            <tr><td><a href="https://paulmillr.com/noble/" rel="noopener noreferrer">@noble/curves</a></td><td>2.4.0</td><td>MIT</td><td>Paul Miller</td><td><code>vault/vendor.js</code></td></tr>
+            <tr><td><a href="https://paulmillr.com/noble/" rel="noopener noreferrer">@noble/hashes</a></td><td>2.4.0</td><td>MIT</td><td>Paul Miller</td><td><code>vault/vendor.js</code></td></tr>
+            <tr><td><a href="https://github.com/hildjj/cbor2" rel="noopener noreferrer">cbor2</a></td><td>2.4.0</td><td>MIT</td><td>Joe Hildebrand</td><td><code>vault/vendor.js</code></td></tr>
+            <tr><td><a href="https://github.com/cto-af/wtf8" rel="noopener noreferrer">@cto.af/wtf8</a></td><td>0.0.6</td><td>MIT</td><td>The @cto.af/wtf8 Authors and Contributors</td><td><code>vault/vendor.js</code></td></tr>
+            <tr><td><a href="https://github.com/kazuhikoarase/qrcode-generator" rel="noopener noreferrer">qrcode-generator</a></td><td>2.0.4</td><td>MIT</td><td>Kazuhiko Arase</td><td><code>vault/vendor.js</code></td></tr>
+            <tr><td><a href="https://github.com/Daninet/hash-wasm" rel="noopener noreferrer">hash-wasm</a> (Argon2id)</td><td>4.12.0</td><td>MIT</td><td>Dani Biró</td><td><code>hash-wasm-argon2-4.12.0.min.js</code></td></tr>
+            <tr><td><a href="https://www.eff.org/dice" rel="noopener noreferrer">EFF short wordlist 1</a> for generated passphrases</td><td></td><td>CC BY 3.0 US</td><td>Electronic Frontier Foundation</td><td><code>vault/wordlist.js</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="vstack gap-2">
+      <h2 class="h5 m-0">Data your browser fetches directly</h2>
+      <p class="small text-muted m-0">The breach checks fetch these straight from their publishers; this server takes no part.</p>
+      <div class="table-responsive table-card">
+        <table class="table">
+          <thead><tr><th>Data</th><th>Licence</th><th>Publisher</th></tr></thead>
+          <tbody>
+            <tr><td>Breach catalogue</td><td>CC BY 4.0</td><td><a href="https://haveibeenpwned.com" rel="noopener noreferrer">Have I Been Pwned</a></td></tr>
+            <tr><td>Pwned Passwords</td><td>None required, credited by choice</td><td><a href="https://haveibeenpwned.com/Passwords" rel="noopener noreferrer">Have I Been Pwned</a></td></tr>
+            <tr><td>Public Suffix List</td><td>MPL 2.0</td><td><a href="https://publicsuffix.org" rel="noopener noreferrer">publicsuffix.org</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+{% endcall %}

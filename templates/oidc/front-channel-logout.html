@@ -1,0 +1,58 @@
+{# The session has already ended by the time this renders; nothing here is required for that. The
+     frames only reach applications whose cookie never comes to us. #}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ page.chrome.title(message) }}</title>
+</head>
+<body data-continue="{{ self.continue_or_home() }}">
+  <p>{{ message }}</p>
+
+  {% for frame in frames %}
+    <iframe src="{{ frame }}" hidden width="0" height="0" title="Signing out"></iframe>
+  {% endfor %}
+
+  {% if let Some(form) = continue_form %}
+    <form method="post" action="{{ form.destination }}">
+      <input type="hidden" name="SAMLRequest" value="{{ form.saml_request }}">
+      {% if let Some(relay_state) = form.relay_state %}
+        <input type="hidden" name="RelayState" value="{{ relay_state }}">
+      {% endif %}
+      <noscript><button type="submit">Continue</button></noscript>
+    </form>
+  {% else %}
+    <noscript><a href="{{ self.continue_or_home()|href }}">Continue</a></noscript>
+  {% endif %}
+
+  {% raw %}<script>
+    // Move on when every frame has reported back, or when the deadline passes — whichever is first.
+    // A frame's load event fires for an error page too, so this measures "we tried", never "it worked".
+    // Front-channel logout gives the provider no success signal at all; waiting longer would not
+    // produce one, it would only keep the user staring at this page.
+    (function () {
+      var DEADLINE_MS = 4000;
+      var frames = document.getElementsByTagName('iframe');
+      var pending = frames.length;
+      var moved = false;
+
+      function proceed() {
+        if (moved) { return; }
+        moved = true;
+        var form = document.forms[0];
+        if (form) { form.submit(); return; }
+        window.location.replace(document.body.getAttribute('data-continue'));
+      }
+
+      for (var i = 0; i < frames.length; i++) {
+        frames[i].addEventListener('load', function () {
+          if (--pending === 0) { proceed(); }
+        });
+      }
+      if (pending === 0) { proceed(); }
+      setTimeout(proceed, DEADLINE_MS);
+    })();
+  </script>{% endraw %}
+</body>
+</html>

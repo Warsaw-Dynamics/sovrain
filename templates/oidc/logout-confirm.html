@@ -1,0 +1,51 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Sign out", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Sign out?</h1>
+        {% if signed_in %}
+          <p class="small text-muted m-0 mt-1">
+            {% if let Some(application_name) = application_name %}
+              <strong>{{ application_name }}</strong> is asking to sign
+            {% else %}
+              You are about to sign
+            {% endif %}
+            <strong>{{ login }}</strong> out — here and in every application you signed in to.
+          </p>
+        {% else %}
+          <p class="small text-muted m-0 mt-1">You are not signed in on this browser.</p>
+        {% endif %}
+      </div>
+    </header>
+
+    {% if signed_in %}
+      <form method="post" action="/oidc/logout/confirm" class="form">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        {% if let Some(id_token_hint) = id_token_hint %}
+          <input type="hidden" name="id_token_hint" value="{{ id_token_hint }}" />
+        {% endif %}
+        {% if let Some(client_id) = client_id %}
+          <input type="hidden" name="client_id" value="{{ client_id }}" />
+        {% endif %}
+        {% if let Some(post_logout_redirect_uri) = post_logout_redirect_uri %}
+          <input type="hidden" name="post_logout_redirect_uri" value="{{ post_logout_redirect_uri }}" />
+        {% endif %}
+        {% if let Some(state) = state %}
+          <input type="hidden" name="state" value="{{ state }}" />
+        {% endif %}
+        <div class="actions actions-reverse">
+          <button class="btn btn-primary" type="submit">Sign out</button>
+          <a class="btn btn-ghost" href="/home">Stay signed in</a>
+        </div>
+      </form>
+
+      <p class="small text-muted">
+        This is a button and not a link on purpose: any page on the web can make your browser follow a
+        link, but not submit this form.
+      </p>
+    {% else %}
+      <a class="btn btn-primary w-100" href="{{ destination|href }}">Continue</a>
+    {% endif %}
+  </div>
+{% endcall %}

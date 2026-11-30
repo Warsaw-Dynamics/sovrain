@@ -1,0 +1,123 @@
+{% import "partials/icon.html" as icon %}
+{% macro application_sp_metadata(view) %}
+{% let base = "/admin/applications/" ~ view.app.id %}
+{% let cfg = view.config %}
+<div id="sp-metadata-region" data-entity-id="{{ cfg.entity_id }}"{{ cfg.slo_sp_url|attr("data-slo-url") }}{{ view.slo_binding_name()|attr("data-slo-binding") }}>
+
+  <div data-import-collapsed>
+    <div class="source-row">
+      <span class="icon-tile" aria-hidden="true">{{ icon::icon(name = "file") }}</span>
+      <div class="source-row-text">
+        {% if view.has_metadata_source() %}
+          <span class="source-row-title">Imported from {{ view.metadata_source_name() }}</span>
+          {% if let Some(url) = cfg.metadata_source_url %}
+            <span class="source-row-sub font-monospace text-break">{{ url }}</span>
+          {% endif %}
+          <span class="source-row-sub">
+            {% if let Some(refreshed_at) = view.refreshed_at() %}
+              Last refreshed <time datetime="{{ refreshed_at }}">{{ refreshed_at }}</time>
+              {% if let Some(status) = cfg.metadata_last_refresh_status %}
+                &middot; {{ status }}
+              {% endif %}
+              &middot;
+            {% endif %}
+            auto-refresh {% if cfg.metadata_auto_refresh %}on{% else %}off{% endif %}.
+            Refresh replaces the Service Provider fields below with the latest values from the SP.
+          </span>
+        {% else %}
+          <span class="source-row-title">Managed manually</span>
+          <span class="source-row-sub">No metadata imported &mdash; Service Provider fields are filled in by hand.</span>
+        {% endif %}
+      </div>
+      <div class="source-row-actions">
+        {% if view.can_refresh_metadata() %}
+          <button class="btn btn-secondary" type="button"
+                  hx-post="{{ base }}/metadata/refresh" hx-target="#sp-metadata-region" hx-swap="outerHTML">Refresh</button>
+        {% endif %}
+        <button class="btn btn-secondary" type="button" data-open-import>{% if view.has_metadata_source() %}Change source…{% else %}Import metadata…{% endif %}</button>
+      </div>
+    </div>
+  </div>
+
+  <div data-import-form hidden>
+    <form id="import-meta-form" class="vstack gap-3"
+          data-current="{{ view.import_source_name() }}">
+      <div class="field">
+        <span class="form-label">Source</span>
+        <div class="vstack" style="gap: var(--space-2)">
+          <label class="checkbox-row">
+            <input type="radio" name="source_type" value="URL" data-source-radio />
+            <span>Metadata URL</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="radio" name="source_type" value="FILE" data-source-radio />
+            <span>Upload XML file</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="radio" name="source_type" value="XML" data-source-radio />
+            <span>Paste XML</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="field" data-meta-panel data-import-url>
+        <label class="form-label" for="import-url">URL</label>
+        <input class="form-control form-control-code" id="import-url" name="url" type="url"{{ cfg.metadata_source_url|attr("value") }} placeholder="https://example.com/saml/metadata" />
+        <span class="form-text">Fetched over HTTPS. The metadata signature is verified on import.</span>
+        <label class="checkbox-row" style="margin-top: var(--space-2)">
+          {% if cfg.metadata_auto_refresh %}
+            <input type="checkbox" name="auto_refresh" checked />
+          {% else %}
+            <input type="checkbox" name="auto_refresh" />
+          {% endif %}
+          <span class="small text-body-secondary">Auto-refresh from this URL daily</span>
+        </label>
+      </div>
+
+      <div class="field" data-meta-panel data-import-file hidden>
+        <label class="form-label" for="import-file">Metadata file</label>
+        <input class="form-control" id="import-file" name="file" type="file" accept=".xml,application/xml,text/xml" />
+        <span class="form-text">Upload the SP's SAML metadata XML. Use this when the SP can't expose a public metadata URL (e.g. behind a firewall).</span>
+      </div>
+
+      <div class="field" data-meta-panel data-import-xml hidden>
+        <label class="form-label" for="import-xml">XML</label>
+        <textarea class="form-control form-control-code" id="import-xml" name="xml" rows="10"
+                  placeholder="<EntityDescriptor xmlns=&quot;urn:oasis:names:tc:SAML:2.0:metadata&quot;>&#10;  &hellip;&#10;</EntityDescriptor>"></textarea>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-close-import>Cancel</button>
+        <button class="btn btn-primary btn-sm" type="button"
+                hx-post="{{ base }}/metadata/import" hx-include="#import-meta-form"
+                hx-encoding="multipart/form-data"
+                hx-target="#sp-metadata-region" hx-swap="outerHTML">Import</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      var region = document.getElementById('sp-metadata-region');
+      var form = region && region.querySelector('#import-meta-form');
+      if (!form) return;
+      var panels = { URL: '[data-import-url]', FILE: '[data-import-file]', XML: '[data-import-xml]' };
+      function show(val) {
+        Object.keys(panels).forEach(function (k) {
+          var el = form.querySelector(panels[k]);
+          if (el) el.hidden = (k !== val);
+        });
+      }
+      var radios = form.querySelectorAll('input[name="source_type"]');
+      radios.forEach(function (r) {
+        r.addEventListener('change', function () { if (r.checked) show(r.value); });
+      });
+      var current = form.getAttribute('data-current') || 'URL';
+      radios.forEach(function (r) { r.checked = (r.value === current); });
+      show(current);
+    })();
+  </script>
+
+</div>
+{% endmacro %}
+{{ application_sp_metadata(view = view) }}

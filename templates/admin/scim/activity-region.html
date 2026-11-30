@@ -1,0 +1,230 @@
+{# The self-polling part of the Activity tab. data-poll is the off switch: paging away from
+     the newest jobs turns it off, and so does anything the reader has open.
+
+     Swaps are outerMorph, never outerHTML — outerHTML would flash the table every 3 seconds. A
+     morph also keeps an unchanged script, which is why the one at the bottom binds on document. #}
+{% import "partials/table/data-table.html" as data_table %}
+{% import "admin/scim/job-row.html" as job_row %}
+{% macro activity_region(view) %}
+<div id="scim-activity-region" class="vstack gap-3" data-poll="{% if view.paging.num() == 1 %}on{% else %}off{% endif %}"
+     hx-get="{{ view.base }}/activity" hx-include="#scim-activity-form" hx-swap="outerMorph"
+     {# The filter binds to the event name, not to a separate token: htmx 4 reads it off
+          `every[…]` and silently ignores a standalone [ … ] after the interval. #}
+     hx-trigger="every[this.dataset.poll !== 'off' && this.checkVisibility()] 3s">
+  {% if !view.conn.enabled %}
+    <div class="alert alert-warning">
+      <strong>Provisioning is disabled &mdash; nothing is pushed to the SP.</strong>
+      <div class="small text-body-secondary mt-1">Turn on <strong>Enable SCIM provisioning for this application</strong> on the Connection tab to start syncing.</div>
+    </div>
+  {% endif %}
+  {% if let Some(paused_since) = view.conn.paused_since %}
+    <div class="alert alert-danger">
+      <strong>Provisioning paused since <time datetime="{{ paused_since }}">{{ paused_since }}</time> &mdash; {{ view.conn.pause_reason }}.</strong>
+      <div class="small text-body-secondary mt-1">{{ view.waiting_count }} job(s) are waiting and will run once the connection is verified again (Connection tab).</div>
+    </div>
+  {% endif %}
+  <div>
+    <strong>Sync status</strong>
+    <div class="actions actions-note" style="margin-top: var(--space-2)">
+      <span class="small text-muted">
+        {% if let Some(at) = view.conn.last_reconcile_at %}
+          Last reconciliation <time datetime="{{ at }}" data-time="rel">{{ at }}</time>
+        {% else %}
+          No reconciliation yet
+        {% endif %}
+        &middot; {{ view.scope_user_count }} user(s) in scope &middot; {{ view.synced_group_count }} group(s) synced &middot; runs every 6 hours.
+      </span>
+      <button class="btn btn-ghost btn-sm btn-busy" type="button"
+              hx-post="{{ view.base }}/reconcile" hx-target="#scim-activity-region" hx-swap="outerMorph"
+              hx-disable="this"
+              title="Pages through the SP's /Users and /Groups and repairs drift: missed events, temporary failures, manual changes in the SP, scope or mapping changes.">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        <span data-busy-idle>Reconcile now</span>
+        <span data-busy-label>Reconciling&hellip;</span>
+      </button>
+    </div>
+    {% if let Some(drift) = view.drift %}
+      {% let removal = view.conn.removal_word() %}
+      <div class="alert alert-warning" style="margin-top: var(--space-2)">
+        <strong>Drift: {{ drift.user_count }} user(s) and {{ drift.group_count }} group(s) exist in the SP but are not managed by the IdP.</strong>
+        <div class="small text-body-secondary mt-1">Reconciliation never removes anything automatically. Review them below and remove what should go &mdash; one at a time, or all at once.</div>
+        <div class="actions" style="margin-top: var(--space-2)">
+          <button class="btn btn-ghost btn-sm" type="button" data-drift-toggle
+                  title="List the accounts and groups behind these counts.">Details</button>
+          <button class="btn btn-danger btn-sm btn-busy" type="button"
+                  hx-post="{{ view.base }}/force-sync" hx-target="#scim-activity-region" hx-swap="outerMorph"
+                  hx-disable="this"
+                  hx-confirm="Force sync queues removal of {{ drift.user_count }} user(s) and {{ drift.group_count }} group(s) from the SP. Users are {{ removal }}; groups are deleted. Continue?">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            <span data-busy-idle>Force sync&hellip;</span>
+            <span data-busy-label>Queueing&hellip;</span>
+          </button>
+        </div>
+        <div data-drift-detail hidden style="margin-top: var(--space-2)">
+          <div class="table-responsive">
+          <table class="signin-table">
+            <tbody>
+              {% for e in drift.users.iter() %}
+                <tr>
+                  <td style="width: 6rem">user</td>
+                  <td>{{ e.label }}</td>
+                  <td class="font-monospace text-body-tertiary">{{ e.external_id }}</td>
+                  {# Hidden input, not hx-vals: the id is the SP's, and a quote in it would
+                       survive attribute escaping and break out of the JSON string. #}
+                  <td class="row-actions">
+                    <input type="hidden" name="externalId" value="{{ e.external_id }}" />
+                    <button class="btn btn-ghost btn-sm" type="button"
+                            hx-post="{{ view.base }}/drift/remove" hx-include="closest td"
+                            hx-target="#scim-activity-region" hx-swap="outerMorph"
+                            hx-confirm="Remove {{ e.label }} from the SP? The account is {{ removal }} after the 3-minute cancel window.">Remove</button>
+                  </td>
+                </tr>
+              {% endfor %}
+              {% for e in drift.groups.iter() %}
+                <tr>
+                  <td style="width: 6rem">group</td>
+                  <td>{{ e.label }}</td>
+                  <td class="font-monospace text-body-tertiary">{{ e.external_id }}</td>
+                  <td class="row-actions">
+                    <input type="hidden" name="externalId" value="{{ e.external_id }}" />
+                    <button class="btn btn-ghost btn-sm" type="button"
+                            hx-post="{{ view.base }}/drift/remove" hx-include="closest td"
+                            hx-target="#scim-activity-region" hx-swap="outerMorph"
+                            hx-confirm="Delete the group {{ e.label }} from the SP? It goes after the 3-minute cancel window.">Remove</button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+  <div>
+    {# table-layout: fixed, driven by the <th> widths below, so the 3 s refresh cannot resize
+         columns as relative times and error lines change length. #}
+    {% let head %}<th style="width: 17%">When</th><th style="width: 13%">Operation</th><th>Subject</th><th style="width: 26%">Result</th><th class="row-actions" style="width: 16%">&nbsp;</th>{% endlet %}
+    {% let body %}
+          {% for row in view.rows.iter() %}
+            {% if let Some(job) = row.job %}
+              {{ job_row::job_row(job = job, base = view.base, page_num = view.paging.num()) }}
+            {% else %}
+              {# The counts respect the active filter: under "Failing" they count failures. #}
+              <tr data-batch="{{ row.batch.inserted_at }}">
+                <td><time datetime="{{ row.batch.inserted_at }}">{{ row.batch.inserted_at }}</time></td>
+                <td>{{ row.batch.operations.join(", ") }}</td>
+                <td>
+                  {# The trigger filter is what makes a second click collapse instead of fetching
+                       again: htmx binds on the button itself, so its listener runs before any
+                       document-level one could cancel the request. #}
+                  <button class="table-row-link batch-toggle" type="button" data-batch-toggle
+                          hx-get="{{ view.base }}/activity/batch" hx-include="#scim-activity-form"
+                          hx-vals='{"at": "{{ row.batch.inserted_at }}"}'
+                          hx-trigger="click[!this.closest('tr').hasAttribute('data-batch-open')]"
+                          hx-target="closest tr" hx-swap="afterend"
+                          title="Show the individual subjects of this action.">
+                    <svg class="batch-toggle-chevron" width="12" height="12" viewBox="0 0 24 24"
+                         fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                         stroke-linejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                    {{ row.batch.total }} subjects
+                  </button>
+                </td>
+                <td>
+                  <span class="cluster" style="gap: var(--space-1)">
+                    {% if row.batch.ok > 0 %}<span class="badge text-bg-success">{{ row.batch.ok }} ok</span>{% endif %}
+                    {% if row.batch.failing > 0 %}<span class="badge text-bg-danger">{{ row.batch.failing }} failing</span>{% endif %}
+                    {% if row.batch.waiting > 0 %}<span class="badge">{{ row.batch.waiting }} waiting</span>{% endif %}
+                    {% if row.batch.skipped > 0 %}<span class="badge text-bg-warning">{{ row.batch.skipped }} skipped</span>{% endif %}
+                  </span>
+                </td>
+                <td class="row-actions">
+                  {% if row.batch.failing > 0 %}
+                    <button class="btn btn-ghost btn-sm" type="button"
+                            hx-post="{{ view.base }}/activity/batch/retry" hx-include="#scim-activity-form"
+                            hx-vals='{"at": "{{ row.batch.inserted_at }}", "page": {{ view.paging.num() }}}'
+                            hx-target="#scim-activity-region" hx-swap="outerMorph"
+                            title="Re-queue every failing job of this action.">Retry all</button>
+                  {% endif %}
+                  {% if row.batch.waiting > 0 %}
+                    <button class="btn btn-ghost btn-sm" type="button"
+                            hx-post="{{ view.base }}/activity/batch/cancel" hx-include="#scim-activity-form"
+                            hx-vals='{"at": "{{ row.batch.inserted_at }}", "page": {{ view.paging.num() }}}'
+                            hx-target="#scim-activity-region" hx-swap="outerMorph"
+                            hx-confirm="Cancel {{ row.batch.waiting }} waiting job(s) from this action? Nothing is sent, and provisioning leaves those subjects alone for 5 minutes — time to change what caused them. Any change to this connection lifts the pause at once; otherwise they come back when the 5 minutes are up.">Cancel all</button>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endif %}
+          {% endfor %}
+          {% if view.rows.is_empty() %}
+            <tr><td colspan="5" class="muted">No provisioning activity yet.</td></tr>
+          {% endif %}
+    {% endlet %}
+    {% let url = view.activity_url() %}
+    {{ data_table::data_table(
+        table_class = "signin-table scim-jobs-table",
+        sort = Some(view.sort),
+        paging = Some(view.paging),
+        url = Some(url.as_str()),
+        region_id = Some("scim-activity-region"),
+        form_selector = Some("#scim-activity-form"),
+        head = head,
+        body = body) }}
+  </div>
+  <p class="small text-muted mt-1"><strong>Cancelling pauses, it does not veto.</strong> What to send is worked out from the current scope, mappings and Options every minute, so a cancelled job is held out of the queue for 5 minutes and then comes back &mdash; unless one of those changed in the meantime, which lifts the pause immediately. A request the SP refuses as malformed (a read-only attribute, a value it will not take) is marked <strong>rejected</strong> and stops &mdash; fix the mapping, then <strong>Retry now</strong>. Everything else is retried indefinitely with incremental backoff (30&nbsp;s, 1&nbsp;m, 5&nbsp;m, 30&nbsp;m, 1&nbsp;h, 5&nbsp;h, capped at 24&nbsp;h between attempts); history is kept for 30 days. <code class="code-inline">Retry-After</code> from the SP is honored. <strong>Retry now</strong> re-queues a job immediately instead of waiting out the backoff.</p>
+  <script>
+    (function () {
+      if (window.scimActivityBound) return;
+      window.scimActivityBound = true;
+
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-job-toggle]') : null;
+        if (!btn) return;
+        var detail = btn.closest('tr').nextElementSibling;
+        if (!detail || !detail.hasAttribute('data-job-detail')) return;
+        detail.hidden = !detail.hidden;
+        holdPoll();
+      });
+
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-batch-toggle]') : null;
+        if (!btn) return;
+        var batchRow = btn.closest('tr');
+        if (batchRow.hasAttribute('data-batch-open')) {
+          var next = batchRow.nextElementSibling;
+          while (next && next.dataset.batchChild === 'true') {
+            var doomed = next;
+            next = next.nextElementSibling;
+            doomed.remove();
+          }
+          batchRow.removeAttribute('data-batch-open');
+        } else {
+          batchRow.setAttribute('data-batch-open', '');
+        }
+        holdPoll();
+      });
+
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-drift-toggle]') : null;
+        if (!btn) return;
+        var detail = btn.closest('.alert').querySelector('[data-drift-detail]');
+        if (detail) detail.hidden = !detail.hidden;
+        holdPoll();
+      });
+
+      function holdPoll() {
+        var region = document.getElementById('scim-activity-region');
+        if (!region) return;
+        var reading = region.querySelector('[data-batch-open]')
+            || region.querySelector('[data-job-detail]:not([hidden])')
+            || region.querySelector('[data-drift-detail]:not([hidden])');
+        region.dataset.poll = reading ? 'off' : 'on';
+      }
+    })();
+  </script>
+</div>
+{% endmacro %}
+{{ activity_region(view = view) }}

@@ -1,0 +1,18 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Check your email", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Check your email</h1>
+        <p class="login-subtitle">If the account exists and has a verified email, a link is on its way. It works once, for {{ minutes }} minutes.</p>
+      </div>
+    </header>
+
+    <div class="alert alert-info">No email after a few minutes? Your account may not have one.
+      <a href="{{ self.ask_admin_href()|href }}">Ask your administrator</a>.</div>
+
+    <div class="footer-links">
+      <a href="/login">Back to sign in</a>
+    </div>
+  </div>
+{% endcall %}

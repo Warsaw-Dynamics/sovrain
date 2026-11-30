@@ -1,0 +1,21 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Two-step sign-in", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">One more step</h1>
+        <p class="login-subtitle">Your account has two-step sign-in. Complete it to choose a new password.
+          {{ instruction }}</p>
+      </div>
+    </header>
+
+    {# The second-factor card of mfa.rs (auth/fragments/second-factor-card), rendered by the handler's hook. #}
+    {{ card|safe }}
+
+    <div class="footer-links">
+      <a href="/login">Back to sign in</a>
+      <span>·</span>
+      <a href="{{ self.both_lost_href()|href }}">Lost access to two-step sign-in too?</a>
+    </div>
+  </div>
+{% endcall %}

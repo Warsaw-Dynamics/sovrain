@@ -1,0 +1,49 @@
+name: sovrain
+arch: ${SOVRAIN_ARCH}
+platform: linux
+version: ${SOVRAIN_VERSION}
+version_schema: semver
+release: 1
+section: net
+priority: optional
+maintainer: Krzysztof Bogdan <kbogdan@warsawdynamics.com>
+vendor: Warsaw Dynamics
+homepage: https://releases.sovrain.app
+license: BUSL-1.1
+description: |-
+  Sovrain identity provider
+  Self-hosted single sign-on with SAML, OpenID Connect and SCIM.
+contents:
+  - src: sovrain
+    dst: /usr/bin/sovrain
+    file_info:
+      mode: 0755
+  - src: sovrain.service
+    dst: /usr/lib/systemd/system/sovrain.service
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/doc/sovrain/LICENSE
+    file_info:
+      mode: 0644
+  - src: NOTICE
+    dst: /usr/share/doc/sovrain/NOTICE
+    file_info:
+      mode: 0644
+  - src: THIRD-PARTY-NOTICES.md
+    dst: /usr/share/doc/sovrain/THIRD-PARTY-NOTICES.md
+    file_info:
+      mode: 0644
+  - dst: /var/lib/sovrain
+    type: dir
+    file_info:
+      mode: 0750
+  - dst: /etc/sovrain
+    type: dir
+    file_info:
+      mode: 0755
+scripts:
+  preinstall: preinstall.sh
+  postinstall: postinstall.sh
+  preremove: preremove.sh
+  postremove: postremove.sh

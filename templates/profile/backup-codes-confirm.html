@@ -1,0 +1,42 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% call layout::layout(
+    title = "Confirm backup codes",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "security", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Confirm your backup codes</h1>
+        <p class="profile-shell-subtitle">The codes are no longer on screen. Read one off whatever you
+          saved them to.</p>
+      </header>
+
+      {% if let Some(error) = error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <section class="card card-body">
+
+        <form class="form" method="post" action="/profile/security/backup-codes/confirm"
+              autocomplete="off">
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+          {% if let Some(next) = next %}
+            <input type="hidden" name="next" value="{{ next }}" />
+          {% endif %}
+          <div class="field">
+            <label class="form-label" for="code">Backup code</label>
+            <input class="form-control form-control-code form-control-spaced" id="code" name="code" type="text"
+                   autocomplete="off" maxlength="16" aria-describedby="code-hint"
+                   required autofocus />
+            <span class="form-text" id="code-hint">It stays usable — this only checks you have it.</span>
+          </div>
+          <button class="btn btn-primary w-100" type="submit">Finish</button>
+        </form>
+      </section>
+    </div>
+  </main>
+{% endcall %}

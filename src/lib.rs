@@ -1,0 +1,31 @@
+//! Sovrain identity provider. The module list; `web::serve` boots it (src/main.rs is the binary).
+
+pub mod agreements;
+pub mod backup;
+pub mod billing;
+pub mod config;
+pub mod crypto;
+pub mod delegation;
+pub mod domain;
+pub mod edition;
+pub mod installation;
+pub mod jobs;
+pub mod license;
+pub mod logging;
+pub mod mail;
+pub mod mfa;
+pub mod migrate;
+pub mod node;
+pub mod oidc;
+pub mod privacy;
+pub mod recovery;
+pub mod rules;
+pub mod saml;
+pub mod scim;
+pub mod stats;
+pub mod tenancy;
+pub mod tls;
+pub mod url_guard;
+pub mod vault;
+pub mod web;
+pub mod xml;

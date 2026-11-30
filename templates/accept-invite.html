@@ -1,0 +1,37 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Accept invitation", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Set your password</h1>
+        <p class="login-subtitle">Choose a password to activate your account.</p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <form class="form" method="post" action="/accept-invite">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        <input type="hidden" name="token" value="{{ token }}" />
+        {% if let Some(error) = error %}
+          <div class="alert alert-danger" role="alert">{{ error }}</div>
+        {% endif %}
+        {% if collect_email %}
+          <div class="field">
+            <label class="form-label" for="email">Email (optional)</label>
+            <input class="form-control" id="email" name="email" type="email"
+                   placeholder="you@company.com" />
+          </div>
+        {% endif %}
+        <div class="field">
+          <label class="form-label" for="password">Password</label>
+          <input class="form-control" id="password" name="password" type="password" minlength="8" required />
+        </div>
+        <div class="field">
+          <label class="form-label" for="confirm">Confirm password</label>
+          <input class="form-control" id="confirm" name="confirm" type="password" minlength="8" required />
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Activate account</button>
+      </form>
+    </section>
+  </div>
+{% endcall %}

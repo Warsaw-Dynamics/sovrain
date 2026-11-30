@@ -1,0 +1,7 @@
+{% import "partials/table/sort-link.html" as sort_link %}
+{% macro th_sort(sort, key, label, url, region_id, form_selector: Option<&str> = None) %}
+
+<th{{ sort.aria_sort_for(key)|attr("aria-sort") }}>
+  {{ sort_link::sort_link(sort = sort, key = key, label = label, url = url, region_id = region_id, form_selector = form_selector) }}
+</th>
+{% endmacro %}

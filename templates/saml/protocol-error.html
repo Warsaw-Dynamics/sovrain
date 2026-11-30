@@ -1,0 +1,16 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = heading, csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">{{ heading }}</h1>
+      </div>
+    </header>
+
+    <div class="alert alert-danger" role="alert">{{ message }}</div>
+
+    <div class="footer-links">
+      <a href="/home">Back to home</a>
+    </div>
+  </div>
+{% endcall %}

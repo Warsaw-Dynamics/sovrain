@@ -1,0 +1,22 @@
+{% import "partials/table/footer.html" as footer %}
+{% macro data_table(head, body, sort: Option<&crate::web::page::Sort> = None, paging: Option<&crate::web::page::TablePage> = None, region_id: Option<&str> = None, url: Option<&str> = None, form_selector: Option<&str> = None, table_class = "", empty_count_text = "No results", push_url: bool = true, href_query = "") %}
+
+<div class="table-frame">
+  <div class="table-responsive">
+  <table class="table table-compact {{ table_class }}">
+    <thead>
+      <tr>{{ head|safe }}</tr>
+    </thead>
+    <tbody>
+      {{ body|safe }}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% if let (Some(sort), Some(paging), Some(url), Some(region_id)) = (sort, paging, url, region_id) %}
+  {{ footer::footer(
+      sort = sort, paging = paging, url = url,
+      region_id = region_id, form_selector = form_selector, empty_count_text = empty_count_text, push_url = push_url,
+      href_query = href_query) }}
+{% endif %}
+{% endmacro %}

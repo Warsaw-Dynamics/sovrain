@@ -1,0 +1,6 @@
+{% macro delegation_nav_count(count) %}
+
+{# Pending requests plus the delegations running now. #}
+<span class="admin-nav-count" id="dlg-nav-count"
+      hx-get="/admin/delegations?region=nav" hx-trigger="delegations-changed from:body" hx-swap="outerHTML">{{ count }}</span>
+{% endmacro %}

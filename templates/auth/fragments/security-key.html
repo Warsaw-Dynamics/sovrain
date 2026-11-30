@@ -1,0 +1,45 @@
+{% import "partials/key-kind-icon.html" as key_kind_icon %}
+{% macro security_key(key_prompt, links, key_error: Option<&str> = None, account_label = "Account", other_way = "") %}
+
+<div class="vstack gap-3" data-webauthn-box="get"
+     data-webauthn-expires-in="{{ key_prompt.expires_in_millis }}"{{ links.href("key")|attr("data-webauthn-restart") }}{{ links.post_action()|attr("data-webauthn-restart-post") }}
+     data-webauthn-other-way="{{ other_way }}">
+  {% if key_prompt.named() %}
+    <div class="key-step__account">
+      <span class="key-step__account-label">{{ account_label }}</span>
+      <span class="key-step__account-chip">
+        <svg class="key-step__account-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="5" r="3.5" fill="currentColor"/>
+          <path d="M1.5 15c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6z" fill="currentColor"/>
+        </svg>
+        {{ key_prompt.account }}
+      </span>
+    </div>
+  {% endif %}
+  <p class="small key-step__status {% if key_error.is_some() %}invalid-feedback d-block{% else %}text-body-secondary{% endif %}"
+     role="{% if key_error.is_some() %}alert{% else %}status{% endif %}" data-webauthn-status>{% if let Some(key_error) = key_error %}{{ key_error }}{% endif %}</p>
+  <div class="key-step__kinds">
+    {% for group in key_prompt.groups.iter() %}
+      <div class="key-step__kind">
+        {{ key_kind_icon::key_kind_icon(kind = group.kind, css_class = "key-step__kind-icon") }}
+        <div class="key-step__kind-body">
+          <span class="key-step__kind-title">{{ group.heading() }}</span>
+          {% if key_prompt.named() %}
+            <ul class="key-step__list">
+              {% for name in group.key_names.iter() %}
+                <li>{{ name }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+        <button class="btn btn-primary key-step__kind-button" type="button" data-webauthn-start
+                data-webauthn-kind="{{ group.kind.param() }}" data-webauthn-options="{{ group.options_json }}">{{ group.button_label() }}</button>
+      </div>
+    {% endfor %}
+  </div>
+  <input type="hidden" name="method" value="key" />
+  <input type="hidden" name="credential" value="" data-webauthn-credential />
+  <noscript><p class="small text-body-secondary text-warning m-0">Passkeys and security keys need JavaScript. {{ other_way }}</p></noscript>
+</div>
+<script src="/webauthn.js" defer></script>
+{% endmacro %}

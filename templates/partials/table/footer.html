@@ -1,0 +1,56 @@
+{# href_query is only for the plain link (a new tab): what the included form adds to the htmx request, as "tab=x&". #}
+{% macro footer(sort, paging, url, region_id, form_selector: Option<&str> = None, empty_count_text = "No results", push_url: bool = true, href_query = "") %}
+
+{% let sort_query = sort.query() %}
+
+<div class="table-footer">
+  <span class="table-footer-count">
+    {% if paging.is_empty() %}
+      {{ empty_count_text }}
+    {% else %}
+      Showing {{ paging.first_row() }}&ndash;{{ paging.last_row() }} of {{ paging.total() }}
+    {% endif %}
+  </span>
+  {% if paging.total_pages() > 1 %}
+    <nav aria-label="Pagination">
+      <ul class="pagination">
+        {% if paging.has_prev() %}
+          <li>
+            <a class="page-link"
+               href="{{ url|href }}?{{ href_query }}{{ sort_query }}&page={{ paging.num() - 1 }}"
+               hx-get="{{ url }}?{{ sort_query }}&page={{ paging.num() - 1 }}"
+               hx-target="#{{ region_id }}" hx-swap="outerHTML"
+               {{ form_selector|attr("hx-include") }} hx-push-url="{{ push_url }}"
+               aria-label="Previous">&lsaquo;</a>
+          </li>
+        {% endif %}
+        {# Pages around the current one, the first and the last; wider gaps become an ellipsis (TablePage::links). #}
+        {% for link in paging.links() %}
+          {% if let Some(n) = link.number() %}
+            <li>
+              <a class="page-link"
+                 href="{{ url|href }}?{{ href_query }}{{ sort_query }}&page={{ n }}"
+                 hx-get="{{ url }}?{{ sort_query }}&page={{ n }}"
+                 hx-target="#{{ region_id }}" hx-swap="outerHTML"
+                 {{ form_selector|attr("hx-include") }} hx-push-url="{{ push_url }}"
+                 {% if *n == paging.num() %} aria-current="page"{% endif %}>{{ n }}</a>
+            </li>
+          {% else %}
+            <li><span class="page-link" aria-hidden="true">&hellip;</span></li>
+          {% endif %}
+        {% endfor %}
+        {% if paging.has_next() %}
+          <li>
+            <a class="page-link"
+               href="{{ url|href }}?{{ href_query }}{{ sort_query }}&page={{ paging.num() + 1 }}"
+               hx-get="{{ url }}?{{ sort_query }}&page={{ paging.num() + 1 }}"
+               hx-target="#{{ region_id }}" hx-swap="outerHTML"
+               {{ form_selector|attr("hx-include") }} hx-push-url="{{ push_url }}"
+               aria-label="Next">&rsaquo;</a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+</div>
+{% endmacro %}

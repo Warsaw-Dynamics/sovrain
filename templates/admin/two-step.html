@@ -1,0 +1,18 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/two-step-region.html" as two_step_region %}
+{% call layout::layout(title = "Two-step sign-in", csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "two-step", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Two-step sign-in</h1>
+          <p class="panel-lede">Who must add a second step to sign in: an authenticator app, a passkey or a security key. Anyone who added one is asked for it.</p>
+        </div>
+      </div>
+      {{ two_step_region::two_step_region(view = view, csrf_token = page.csrf_token, unsaved = unsaved) }}
+    </main>
+  </div>
+{% endcall %}

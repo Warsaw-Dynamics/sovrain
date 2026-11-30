@@ -1,0 +1,20 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Email restored", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Email delivery restored</h1>
+        <p class="login-subtitle">
+          We'll deliver new verification or login emails to <strong>{{ recipient }}</strong> for the next 24 hours.
+        </p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <div class="form">
+        <a class="btn btn-primary w-100" href="/login">Sign in</a>
+        <a class="btn btn-secondary w-100" href="/register">Try it for free</a>
+      </div>
+    </section>
+  </div>
+{% endcall %}

@@ -1,0 +1,26 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Verify email", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Verify your email</h1>
+        <p class="login-subtitle">Paste the code from the verification email, or open the link it contains.</p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <form id="verify-code-form" class="form" method="post" action="/verify-email" autocomplete="off">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        <div class="field">
+          <label class="form-label" for="code">Verification code</label>
+          <input class="form-control form-control-code form-control-spaced" id="code" name="code" type="text"
+                 value="{{ code }}" autocomplete="off" inputmode="text" maxlength="20" required />
+          {% if let Some(code_error) = code_error %}
+            <span class="invalid-feedback d-block">{{ code_error }}</span>
+          {% endif %}
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Verify</button>
+      </form>
+    </section>
+  </div>
+{% endcall %}

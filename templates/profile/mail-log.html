@@ -1,0 +1,73 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% import "profile/mail-log-region.html" as mail_log_region %}
+{% call layout::layout(
+    title = "Mail log",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  {% if let Some(current_user) = page.current_user %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "mail-log", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Mail log</h1>
+        <p class="profile-shell-subtitle">Emails Sovrain has sent to {{ current_user.login }}.</p>
+      </header>
+
+      <form id="mail-log-form" method="get" action="/profile/mail-log"
+            hx-get="/profile/mail-log"
+            hx-target="#mail-log-region"
+            hx-swap="outerHTML"
+            hx-push-url="true"
+            hx-trigger="input changed delay:300ms, change">
+
+        <div class="toolbar">
+          <div class="toolbar-group toolbar-search">
+            <label class="toolbar-label" for="mail-q">Search</label>
+            <input class="form-control" id="mail-q" name="q" type="search"
+                   placeholder="Subject contains&hellip;"
+                   value="{{ filter.q() }}" />
+          </div>
+
+          <div class="toolbar-group">
+            <label class="toolbar-label" for="mail-status">Status</label>
+            <select class="form-select" id="mail-status" name="status">
+              <option value=""{{ filter.status.is_none()|attr("selected") }}>All</option>
+              {% for s in crate::web::profile::mail_log::MailStatus::ALL %}
+                <option value="{{ s.display_number() }}"{{ filter.is_status(s)|attr("selected") }}>{{ s.display_number() }} {{ s.label() }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="toolbar-group">
+            <label class="toolbar-label" for="mail-type">Type</label>
+            <select class="form-select" id="mail-type" name="type">
+              <option value=""{{ filter.mail_type.is_none()|attr("selected") }}>All</option>
+              {% for t in crate::mail::MailType::ALL %}
+                <option value="{{ t.display_number() }}"{{ (filter.mail_type == Some(*t))|attr("selected") }}>{{ t.display_number() }} {{ t.label() }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="toolbar-group">
+            <span class="toolbar-label">Sent</span>
+            <div class="daterange">
+              <input class="form-control" name="dateFrom" type="date"
+                     value="{{ filter.first_day() }}"
+                     aria-label="Sent from" />
+              <span class="daterange-sep">&rarr;</span>
+              <input class="form-control" name="dateTo" type="date"
+                     value="{{ filter.last_day() }}"
+                     aria-label="Sent to" />
+            </div>
+          </div>
+        </div>
+
+        {{ mail_log_region::mail_log_region(sort = sort, paging = paging, rows = rows) }}
+      </form>
+    </div>
+  </main>
+  {% endif %}
+{% endcall %}

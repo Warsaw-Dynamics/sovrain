@@ -1,0 +1,62 @@
+{% import "partials/table/data-table.html" as data_table %}
+{% macro delegations_pending_region(panel, pending_total, selected, kept, oob: bool = false) %}
+
+{# Refreshes itself whenever the page changes a delegation; the count in the card title follows it. The ticks
+     of rows on other pages ride along as hidden fields, so a page swap keeps the whole selection. #}
+{% if *oob %}
+  <span class="badge text-bg-warning badge-sm" id="dlg-pending-count" hx-swap-oob="outerHTML">{{ pending_total }}</span>
+{% endif %}
+<div id="dlg-pending-region"
+     hx-get="/admin/delegations" hx-include="#dlg-pending-form" hx-swap="outerHTML"
+     hx-vals="{&quot;page&quot;:&quot;{{ panel.paging.num() }}&quot;}"
+     hx-trigger="delegations-changed from:body">
+  {% for id in kept.iter() %}<input type="hidden" name="ids" value="{{ id }}" data-sel-kept />{% endfor %}
+  {% let head %}<th><input type="checkbox" data-sel-all aria-label="Select all on this page" /></th><th>Owner</th><th>Delegate</th><th>Application</th><th>From</th><th>Until</th><th class="dlg-actions"></th>{% endlet %}
+  {% let body %}
+        {% if panel.rows.is_empty() %}
+          <tr><td colspan="7" class="table-empty">{% if panel.is_filtered() %}No pending requests match.{% else %}Nothing waiting for approval.{% endif %}</td></tr>
+        {% else %}
+          {% for r in panel.rows.iter() %}
+            <tr>
+              <td><input type="checkbox" name="ids" value="{{ r.id }}" data-sel{% if selected.contains(r.id) %} checked{% endif %} aria-label="Select request from {{ r.owner_name }}" /></td>
+              <td>
+                <span class="dlg-who" title="{{ r.owner_name }}, {{ r.owner_email }}">
+                  <span class="avatar avatar-sm">{{ r.owner_initials }}</span>
+                  <span>{{ r.owner_name }}<span class="dlg-sub">{{ r.owner_email }}</span></span>
+                </span>
+              </td>
+              <td>
+                <span class="dlg-who" title="{{ r.delegate_name }}, {{ r.delegate_email }}">
+                  <span class="avatar avatar-sm">{{ r.delegate_initials }}</span>
+                  <span>{{ r.delegate_name }}<span class="dlg-sub">{{ r.delegate_email }}</span></span>
+                </span>
+              </td>
+              <td>{{ r.application }}{% if !r.reason.is_empty() %}<span class="dlg-sub dlg-reason" title="{{ r.reason }}">Reason: {{ r.reason }}</span>{% endif %}</td>
+              <td class="font-monospace"><time data-time="profile" datetime="{{ r.from_iso }}">{{ r.from_text }}</time></td>
+              <td class="font-monospace"><time data-time="profile" datetime="{{ r.until_iso }}">{{ r.until_text }}</time></td>
+              <td class="dlg-actions" data-error-scope>
+                <button class="btn btn-primary btn-sm btn-busy" type="button" data-error="Could not save. Try again."
+                        hx-post="/admin/delegations/{{ r.id }}/approve" hx-swap="none" hx-disable="this, next button">
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  <span data-busy-idle>Approve</span>
+                  <span data-busy-label>Approving&hellip;</span>
+                </button>
+                <button class="btn btn-ghost btn-sm btn-busy" type="button" data-error="Could not save. Try again."
+                        hx-post="/admin/delegations/{{ r.id }}/reject" hx-swap="none" hx-disable="this, previous button">
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  <span data-busy-idle>Reject</span>
+                  <span data-busy-label>Rejecting&hellip;</span>
+                </button>
+              </td>
+            </tr>
+          {% endfor %}
+        {% endif %}
+  {% endlet %}
+  {{ data_table::data_table(
+      sort = Some(panel.sort), paging = Some(panel.paging),
+      region_id = Some("dlg-pending-region"), url = Some("/admin/delegations"), form_selector = Some("#dlg-pending-form"),
+      table_class = "table-dlg", empty_count_text = "", push_url = false,
+      head = head, body = body) }}
+</div>
+{% endmacro %}
+{{ delegations_pending_region(panel = panel, pending_total = pending_total, oob = oob, selected = selected, kept = kept) }}

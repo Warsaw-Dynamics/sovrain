@@ -1,0 +1,17 @@
+{# The subjects behind one batch, injected as sibling rows right after it (hx-swap="afterend").
+     Each carries data-batch-child, which is how collapsing knows exactly which rows to drop —
+     walking "until the next batch row" would eat a following single-subject row instead. #}
+{% import "admin/scim/job-row.html" as job_row %}
+{% macro batch_jobs(jobs, base, page_num: i32, truncated: bool = false) %}
+{% for job in jobs.iter() %}
+  {{ job_row::job_row(job = job, base = base, page_num = page_num, expanded = true) }}
+{% endfor %}
+{% if *truncated %}
+  {# No silent caps: say that the list stops here rather than implying it is complete. #}
+  <tr data-batch-child="true"><td colspan="5" class="muted">Only the first {{ jobs.len() }} subjects are listed. Use the subject search above to find a specific one.</td></tr>
+{% endif %}
+{% if jobs.is_empty() %}
+  <tr data-batch-child="true"><td colspan="5" class="muted">Nothing in this action matches the current filter.</td></tr>
+{% endif %}
+{% endmacro %}
+{{ batch_jobs(jobs = jobs, base = base, page_num = page_num, truncated = truncated) }}

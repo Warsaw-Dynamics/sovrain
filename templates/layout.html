@@ -1,0 +1,85 @@
+{% import "partials/brand-head.html" as brand_head %}
+{% import "partials/analytics.html" as analytics %}
+{% import "partials/brand-mark.html" as brand_mark %}
+{% import "partials/banner.html" as banner %}
+{% import "partials/header-account.html" as header_account %}
+{% macro layout(title, csrf_token: str = "", current_user: Option<&crate::web::page::CurrentUser> = None, current_theme: str = "auto", org_name: Option<&str> = None) %}
+{% let chrome = page.chrome %}
+{% let org = org_name.unwrap_or("") %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ chrome.title(title) }}</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('idp.theme');
+          if (t === 'light' || t === 'dark') {
+            document.documentElement.setAttribute('data-bs-theme', t);
+          }
+          document.cookie = 'idp_theme_marker=' + (t || 'auto') + '; Path=/; Max-Age=31536000; SameSite=Lax';
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="/webjars/idp-theme/2.0.0/theme.css" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script defer src="/webjars/idp-theme/2.0.0/tom-select/tom-select.complete.min.js"></script>
+    {{ brand_head::brand_head(chrome = chrome) }}
+    {{ analytics::analytics(chrome = chrome) }}
+    <script defer src="/webjars/htmx.org/4.0.0-beta2/dist/htmx.min.js"></script>
+  </head>
+  <body{{ crate::web::page::hx_headers(csrf_token)|attr("hx-headers:inherited") }}>
+    <div class="shell">
+      <nav class="navbar">
+        {% if org.is_empty() %}
+          {{ brand_mark::brand_mark(chrome = chrome) }}
+        {% else %}
+          <div class="org-bar">
+            {{ brand_mark::brand_mark(chrome = chrome) }}
+            <span class="navbar-sep"></span>
+            <span class="org-bar-name">{{ org }}</span>
+            <span class="badge">admin</span>
+          </div>
+        {% endif %}
+        <div class="cluster">
+          {% if let Some(user) = current_user %}
+            {{ header_account::header_account(current_user = user, current_theme = current_theme, csrf_token = csrf_token) }}
+          {% else %}
+            <a class="btn btn-ghost btn-sm" href="/login">Sign in</a>
+            {% if !chrome.signup_closed %}<a class="btn btn-primary btn-sm" href="/register">Get started</a>{% endif %}
+          {% endif %}
+        </div>
+      </nav>
+      {% if let Some(bar) = chrome.banner %}{{ banner::banner(bar = bar, csrf_token = csrf_token) }}{% endif %}
+
+      {{ caller() }}
+
+      <footer class="shell-footer">
+        <span>{{ chrome.footer() }}</span>
+        <span>Geist &middot; Geist Mono</span>
+      </footer>
+      <div id="toasts" class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite"></div>
+    </div>
+    <dialog class="modal" id="confirm-modal">
+      <div class="modal-header"><h3 class="modal-title">Please confirm</h3></div>
+      <div class="modal-body" data-confirm-message></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost btn-sm" type="button" data-confirm-cancel>Cancel</button>
+        <button class="btn btn-danger btn-sm" type="button" data-confirm-ok>Continue</button>
+      </div>
+    </dialog>
+    <script defer src="/webjars/idp-theme/2.0.0/account-menu.js"></script>
+    <script defer src="/add-panel.js"></script>
+    <script defer src="/invite-form.js"></script>
+    <script defer src="/copy-button.js"></script>
+    <script defer src="/meta-tabs.js"></script>
+    <script defer src="/save-pill.js"></script>
+    <script defer src="/toast.js"></script>
+    <script defer src="/confirm-modal.js"></script>
+    <script defer src="/local-time.js"></script>
+    <script defer src="/webjars/idp-theme/2.0.0/searchable-select.js"></script>
+  </body>
+</html>
+{% endmacro %}

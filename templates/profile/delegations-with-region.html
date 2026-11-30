@@ -1,0 +1,48 @@
+{% import "partials/table/footer.html" as footer %}
+{% macro delegations_with_region(panel) %}
+
+{# A stop swaps this region with its answer, which also carries the new count for the tab. The region sends no
+    request itself: an hx-get without hx-trigger would fire on every click inside it (htmx 4 default for a div). #}
+<div id="dlg-with-region" data-show-search="{{ panel.show_search }}" class="dlg-cards-wrap">
+  {% if panel.rows.is_empty() %}
+    <section class="card card-body">
+      <div class="dlg-empty">{% if panel.is_filtered() %}Nothing matches.{% else %}Nobody has shared an account with you.{% endif %}</div>
+    </section>
+  {% else %}
+    <div class="dlg-cards">
+      {% for w in panel.rows.iter() %}
+        <section class="card card-body">
+          <span class="dlg-who">
+            <span class="avatar">{{ w.initials }}</span>
+            <span><strong>{{ w.owner_name }}</strong><span class="dlg-sub">{{ w.window_label }}</span>{% if !w.reason.is_empty() %}<span class="dlg-sub dlg-reason" title="{{ w.reason }}">Reason: {{ w.reason }}</span>{% endif %}</span>
+          </span>
+          <div class="dlg-card-actions">
+            {% if let Some(open_href) = w.open_href %}{% if w.started %}
+              <a class="btn btn-primary btn-sm" href="{{ open_href|href }}" data-open>{{ w.open_label }}</a>
+            {% endif %}{% endif %}
+            <button class="btn btn-ghost btn-sm" type="button" data-ask>Stop using</button>
+            <span class="dlg-confirm" hidden data-confirm>
+              Stop using this account?
+              <button class="btn btn-danger btn-sm btn-busy" type="button"
+                      hx-post="/profile/delegations/{{ w.id }}/stop" hx-include="#dlg-with-form"
+                      hx-vals="{&quot;page&quot;:&quot;{{ panel.paging.num() }}&quot;}"
+                      hx-target="#dlg-with-region" hx-swap="outerHTML" hx-disable="this"
+                      data-error="Could not save. Try again.">
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <span data-busy-idle>Yes, stop</span>
+                <span data-busy-label>Stopping&hellip;</span>
+              </button>
+              <button class="btn btn-ghost btn-sm" type="button" data-cancel>Keep</button>
+            </span>
+          </div>
+        </section>
+      {% endfor %}
+    </div>
+  {% endif %}
+  {{ footer::footer(
+      sort = panel.sort, paging = panel.paging,
+      url = "/profile/delegations", href_query = panel.link_query(), region_id = "dlg-with-region", form_selector = Some("#dlg-with-form"), empty_count_text = "",
+      push_url = false) }}
+</div>
+{% endmacro %}
+{{ delegations_with_region(panel = panel) }}

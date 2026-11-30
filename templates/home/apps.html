@@ -1,0 +1,49 @@
+{% import "home/tile-body.html" as tile_body %}
+{% macro apps(home, csrf_token) %}
+
+<section>
+  <div class="home-section-head">
+    <h2 class="home-section-title">Your apps</h2>
+    <div class="cluster">
+      {% if home.is_filter_shown() %}
+        <div class="home-filter">
+          <input class="form-control" type="search" placeholder="Filter apps" aria-label="Filter apps" data-filter />
+          <span class="kbd" aria-hidden="true">/</span>
+        </div>
+      {% endif %}
+      {% if !home.apps.is_empty() %}
+        <span class="home-section-count" title="{{ home.apps.len() }} {% if home.apps.len() == 1 %}app{% else %}apps{% endif %}">{{ home.apps.len() }}</span>
+      {% endif %}
+    </div>
+  </div>
+  {% if home.apps.is_empty() %}
+    <div class="home-empty">
+      <span class="home-empty-title">No apps yet</span>
+      <span>Nothing has been shared with you in {{ home.org_name }}. Ask an admin to add you to a group with access.</span>
+    </div>
+  {% else %}
+    <ul class="home-apps" data-apps>
+      {% for tile in home.apps %}
+        <li class="{% if tile.has_shared_link() %}home-apps-item home-apps-item-shared{% else %}home-apps-item{% endif %}" data-name="{{ tile.filter_name() }}">
+          {% if let Some(launcher_url) = tile.launcher_url() %}
+            <a class="home-tile" href="{{ launcher_url|href }}" target="_blank" rel="noopener" style="--tile-c: #{{ tile.colour_hex }}">
+              {{ tile_body::tile_body(tile = tile) }}
+            </a>
+          {% else %}
+            <form method="post" action="/apps/{{ tile.app.slug }}/launch" target="_blank">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+              <button class="home-tile" type="submit" style="--tile-c: #{{ tile.colour_hex }}">
+                {{ tile_body::tile_body(tile = tile) }}
+              </button>
+            </form>
+          {% endif %}
+          {% if let Some(shared) = tile.shared_link() %}
+            <a class="home-tile-alt" href="{{ shared.href|href }}" target="_blank" rel="noopener">{{ shared.label }}</a>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    <p class="home-nomatch" data-nomatch hidden>No apps match &ldquo;<span data-nomatch-q></span>&rdquo;.</p>
+  {% endif %}
+</section>
+{% endmacro %}

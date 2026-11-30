@@ -1,0 +1,267 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/group-members.html" as group_members %}
+{% import "admin/group-member-dialogs.html" as group_member_dialogs %}
+{% import "admin/save-indicator.html" as save_indicator %}
+{% call layout::layout(title = title(), current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "groups", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main admin-main-detail">
+
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/admin/groups">groups</a></li>
+        <li class="breadcrumb-item active" data-group-name-text>{% if let Some(view) = view %}{{ view.group.name }}{% else %}new{% endif %}</li>
+      </ol>
+
+      {% if let Some(view) = view %}
+
+        {% let g = view.group %}
+        {% let system = g.system %}
+        {% let counts = view.counts %}
+        {% let read_only = view.read_only() %}
+
+        <header class="page-header">
+          <div class="page-header-top">
+            <span class="avatar avatar-xl" aria-hidden="true" data-group-initials>{{ view.initials() }}</span>
+            <div class="page-header-text">
+              <h1 class="page-header-title">
+                <span data-group-name-text>{{ g.name }}</span>
+                {% if g.system %}<span class="badge text-bg-primary">system</span>{% endif %}
+                <span class="badge {% if groups_use_two_step %}text-bg-primary{% else %}text-bg-secondary{% endif %}" id="group-two-step-badge"
+                      title="{% if groups_use_two_step %}Members must use two-step sign-in{% else %}Not used under the current policy{% endif %}"
+                      {% if !g.require_two_step || two_step_off_unsaved %}hidden{% endif %}>2FA</span>
+              </h1>
+              <div class="page-header-meta">
+                <span><strong id="member-count">{{ counts.total }}</strong> members</span>
+                <span>created <span class="font-monospace">{{ g.inserted_at.to_java_string()[..10] }}</span></span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {# Back from the sign-in that turning the two-step switch off asked for. A save by the switch hides it. #}
+        {% if two_step_off_unsaved %}
+          <form id="group-two-step-unsaved" class="alert alert-warning" role="status" method="post" action="/admin/groups/{{ g.id }}/two-step">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            Signed in again. Turning off "Require two-step sign-in" is not saved yet.
+            <button type="submit" class="btn btn-primary btn-sm">Save</button>
+          </form>
+        {% endif %}
+
+        <nav class="app-tabs" aria-label="Group sections">
+          <ul class="nav nav-tabs" role="tablist">
+            <li role="presentation"><button class="nav-link" type="button" role="tab" id="group-tab-members" aria-controls="group-panel-members" data-group-tab="members" aria-selected="true">Members <span class="text-muted font-monospace" id="member-count-tab">{{ counts.total }}</span></button></li>
+            <li role="presentation"><button class="nav-link" type="button" role="tab" id="group-tab-details" aria-controls="group-panel-details" data-group-tab="details" aria-selected="false" tabindex="-1">Details</button></li>
+          </ul>
+        </nav>
+
+        {# ===== Members ===== #}
+        <section class="vstack gap-3" data-group-panel="members" role="tabpanel" id="group-panel-members" aria-labelledby="group-tab-members">
+          {% if read_only %}
+            <div class="alert alert-info">Everyone in the organization is in {{ g.name }}. Its members are listed here and cannot be changed.</div>
+          {% endif %}
+          <form id="members-form" method="get" action="{{ view.url() }}"
+                hx-get="{{ view.url() }}" hx-target="#members-region" hx-swap="outerHTML"
+                hx-push-url="true" hx-trigger="input[target.type=='search'] delay:300ms, change[target.type!='search']"
+                data-group-members data-group-id="{{ g.id }}" data-group-name="{{ g.name }}">
+            <div class="toolbar-swap">
+            <div class="toolbar">
+              <div class="toolbar-search field">
+                <input class="form-control" type="search" name="q" placeholder="Search members by name or email"
+                       value="{{ view.q() }}" aria-label="Search members" />
+              </div>
+              <div class="segmented" role="group" aria-label="Filter by status">
+                <label class="segmented-item"><input type="radio" name="status" value="" {% if view.status().is_empty() %} checked{% endif %} /><span data-label="All">All</span><span class="segmented-count font-monospace" id="member-count-all">{{ counts.total }}</span></label>
+                <label class="segmented-item"><input type="radio" name="status" value="active" {% if view.status() == "active" %} checked{% endif %} /><span data-label="Active">Active</span><span class="segmented-count font-monospace" id="member-count-active">{{ counts.active }}</span></label>
+                <label class="segmented-item"><input type="radio" name="status" value="invited" {% if view.status() == "invited" %} checked{% endif %} /><span data-label="Invited">Invited</span><span class="segmented-count font-monospace" id="member-count-invited">{{ counts.invited }}</span></label>
+                <label class="segmented-item"><input type="radio" name="status" value="suspended" {% if view.status() == "suspended" %} checked{% endif %} /><span data-label="Suspended">Suspended</span><span class="segmented-count font-monospace" id="member-count-suspended">{{ counts.suspended }}</span></label>
+              </div>
+              {% if !read_only %}
+                <button class="btn btn-primary btn-sm" type="button" data-panel-open><span aria-hidden="true">+</span> Add members</button>
+              {% endif %}
+            </div>
+            {% if !read_only %}
+              <div class="bulkbar" data-bulk-bar data-max-all="{{ crate::domain::groups::MAX_PEOPLE }}">
+                <span class="bulkbar-count" data-bulk-count></span>
+                <span class="bulkbar-note" data-bulk-note hidden></span>
+                <span class="bulkbar-spacer"></span>
+                <button class="btn btn-secondary btn-sm" type="button" data-bulk-remove>Remove selected</button>
+                <button class="btn btn-secondary btn-sm" type="button" data-bulk-copy>Add to another group</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-bulk-clear>Clear</button>
+              </div>
+            {% endif %}
+            </div>
+
+            {{ group_members::group_members(view = view) }}
+          </form>
+        </section>
+
+        {# ===== Details ===== #}
+        <section class="vstack gap-3" data-group-panel="details" role="tabpanel" id="group-panel-details" aria-labelledby="group-tab-details" hidden>
+          <section class="card form-card">
+            <div class="card-header">
+              <h2 class="card-title">Details</h2>
+              <span class="section-meta">groups</span>
+            </div>
+            <div class="card-body">
+                            <form class="form" id="g-details-form">
+                <div class="field" data-save-scope>
+                  <label class="form-label" for="g-name">Name
+                    {% if !system %}
+                      {{ save_indicator::save_indicator() }}
+                    {% endif %}
+                  </label>
+                  <input class="form-control" id="g-name" name="name" type="text"
+                         value="{{ g.name }}"
+                         hx-post="/admin/groups/{{ g.id }}" hx-trigger="input changed delay:600ms"
+                         hx-include="closest form" hx-swap="none"
+                         {% if system %} disabled{% endif %} />
+                  <span class="form-text">Must be unique within the organization.</span>
+                </div>
+                <div class="field" data-save-scope>
+                  <label class="form-label" for="g-desc">Description
+                    {% if !system %}
+                      {{ save_indicator::save_indicator() }}
+                    {% endif %}
+                  </label>
+                  <textarea class="form-control" id="g-desc" name="description"
+                            hx-post="/admin/groups/{{ g.id }}" hx-trigger="input changed delay:600ms"
+                            hx-include="closest form" hx-swap="none"
+                            {% if system %} disabled{% endif %}>{{ g.description.as_deref().unwrap_or_default() }}</textarea>
+                </div>
+                <div class="field" data-save-scope>
+                  <span class="form-label">Flags
+                    {% if !system %}
+                      {{ save_indicator::save_indicator() }}
+                    {% endif %}
+                  </span>
+                  <label class="form-check form-switch">
+                    <input type="checkbox" name="default_group"
+                           {% if g.default_group %}checked{% endif %}
+                           hx-post="/admin/groups/{{ g.id }}" hx-trigger="change"
+                           hx-include="closest form" hx-swap="none"
+                           {% if system %}disabled{% endif %} />
+                    <span>Default group — new members are added to this group automatically</span>
+                  </label>
+                  {% if system %}
+                    <label class="form-check form-switch">
+                      <input type="checkbox" checked disabled />
+                      <span>System group — managed by Sovrain, cannot be deleted or renamed</span>
+                    </label>
+                  {% endif %}
+                </div>
+                {# Its own route: the lockout guard may refuse it alone. #}
+                <div class="field" data-save-scope>
+                  <span class="form-label">Two-step sign-in
+                    {% if !system %}
+                      {{ save_indicator::save_indicator() }}
+                    {% endif %}
+                  </span>
+                  <label class="form-check form-switch">
+                    <input type="checkbox" name="require_two_step" data-revert-on-error
+                           {% if g.require_two_step && !two_step_off_unsaved %}checked{% endif %}
+                           hx-post="/admin/groups/{{ g.id }}/two-step" hx-trigger="change"
+                           hx-swap="none" hx-sync="this:queue last"
+                           data-shows="group-two-step-badge" data-hides="group-two-step-unsaved"
+                           {% if system %}disabled{% endif %} />
+                    <span>Require two-step sign-in — members must add a second step to sign in</span>
+                  </label>
+                  {% if system %}
+                    <span class="form-text">Set for administrators or everyone under <a href="/admin/security">Two-step sign-in</a>.</span>
+                  {% else %}
+                    <span class="form-text">Used when <a href="/admin/security">Two-step sign-in</a> is "Groups only" or "Admins + groups".</span>
+                  {% endif %}
+                </div>
+              </form>
+            </div>
+          </section>
+
+          {% if !system %}
+            <section class="danger">
+              <h2 class="danger-title">Danger zone</h2>
+              <div class="danger-row">
+                <div>
+                  <strong>Delete group</strong>
+                  <div class="danger-desc">Removing a group revokes access from any SAML applications that grant it. Members are not deleted.</div>
+                </div>
+                <form method="post" action="/admin/groups/{{ g.id }}/delete">
+                  <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+                  <button class="btn btn-danger btn-sm" type="submit">Delete group</button>
+                </form>
+              </div>
+            </section>
+          {% endif %}
+
+          <div class="save-bar">
+            <span class="save-bar-message">Changes save as you type. Membership changes take effect on the next sign-in.</span>
+            <div class="save-bar-actions">
+              <a class="btn btn-ghost btn-sm" href="/admin/groups">Back to groups</a>
+            </div>
+          </div>
+        </section>
+
+        {% if !read_only %}
+          {{ group_member_dialogs::group_member_dialogs(group = g, csrf_token = page.csrf_token) }}
+        {% endif %}
+
+
+      {% else %}
+
+        <header class="page-header">
+          <div class="page-header-top">
+            <div class="page-header-text">
+              <h1 class="page-header-title">Create group</h1>
+              <div class="page-header-meta">
+                <span>Groups are how access is granted in Sovrain. Create a group, then add it to a SAML application.</span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <form class="vstack gap-3" method="post" action="/admin/groups">
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+
+          <section class="card form-card">
+            <div class="card-header">
+              <h2 class="card-title">Details</h2>
+              <span class="section-meta">groups</span>
+            </div>
+            <div class="card-body">
+              <div class="field">
+                <label class="form-label" for="g-name">Name</label>
+                <input class="form-control" id="g-name" name="name" type="text"
+                       placeholder="e.g. Engineers" required />
+                <span class="form-text">Must be unique within the organization.</span>
+              </div>
+              <div class="field">
+                <label class="form-label" for="g-desc">Description</label>
+                <textarea class="form-control" id="g-desc" name="description"
+                          placeholder="Optional — shown in lists and pickers"></textarea>
+              </div>
+              <div class="field">
+                <span class="form-label">Flags</span>
+                <label class="form-check form-switch">
+                  <input type="checkbox" name="default_group" />
+                  <span>Default group — new members are added to this group automatically</span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <div class="save-bar">
+            <span class="save-bar-message">Members can be added after the group is created.</span>
+            <div class="save-bar-actions">
+              <a class="btn btn-ghost btn-sm" href="/admin/groups">Cancel</a>
+              <button class="btn btn-primary btn-sm" type="submit">Create group</button>
+            </div>
+          </div>
+        </form>
+
+
+      {% endif %}
+    </main>
+  </div>
+  {% if view.is_some() %}
+    <script defer src="/group-picking.js"></script>
+  {% endif %}
+{% endcall %}

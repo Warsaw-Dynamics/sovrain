@@ -1,0 +1,59 @@
+{% import "admin/application-auth-events.html" as application_auth_events %}
+{% macro application_oidc_activity(application_id, events, consent_count: i64 = 0, result: Option<&crate::web::admin::applications::Diagnostic> = None) %}
+{% let base = "/admin/applications/" ~ application_id %}
+<div id="oidc-activity-region" class="vstack gap-3">
+  {% if let Some(result) = result %}
+    {% if result.passed %}
+      <div class="alert alert-success">Test passed in {{ result.elapsed_millis }}&nbsp;ms &mdash; {{ result.message }}</div>
+    {% else %}
+      <div class="alert alert-danger">Test failed &mdash; {{ result.message }}</div>
+    {% endif %}
+  {% endif %}
+
+  <div class="sub-block">
+    <strong>Check this application</strong>
+    <p class="small text-muted m-0 mt-1">
+      Neither test signs anyone in or out. The first signs a sample ID token and verifies it against the
+      published key set — the same path a relying party walks, which is what makes it worth running after
+      a key rotation. The second only asks whether the back-channel address answers.
+    </p>
+    <div class="actions" style="margin-top: var(--space-3)">
+      <button class="btn btn-primary btn-sm" type="button"
+              hx-post="{{ base }}/oidc/test-sign-in"
+              hx-target="#oidc-activity-region" hx-swap="outerHTML">Test sign-in</button>
+      <button class="btn btn-secondary btn-sm" type="button"
+              hx-post="{{ base }}/oidc/test-sign-out"
+              hx-target="#oidc-activity-region" hx-swap="outerHTML">Test sign-out</button>
+    </div>
+  </div>
+
+  <div class="sub-block">
+    <strong>Consent</strong>
+    <p class="small text-muted m-0 mt-1">
+      {% if *consent_count == 0 %}
+        Nobody has allowed this application to read anything about them.
+      {% else %}
+        <strong>{{ consent_count }}</strong> {% if *consent_count == 1 %}person has{% else %}people have{% endif %} allowed this
+        application to read something about them. Each can take it back from their own profile.
+      {% endif %}
+    </p>
+    {% if *consent_count > 0 %}
+      <div class="actions" style="margin-top: var(--space-3)">
+        <button class="btn btn-ghost btn-sm" type="button"
+                hx-post="{{ base }}/oidc/disconnect-everyone"
+                hx-target="#oidc-activity-region" hx-swap="outerHTML">Revoke for everyone</button>
+      </div>
+      <span class="form-text">
+        Takes back every consent and signs the application out for everyone. It will ask each person
+        again the next time they use it.
+      </span>
+    {% endif %}
+  </div>
+
+  <div class="sub-block">
+    <strong>Recent activity</strong>
+    {{ application_auth_events::application_auth_events(events = events) }}
+  </div>
+</div>
+{% endmacro %}
+{{ application_oidc_activity(application_id = application_id, events = events, consent_count = consent_count, result = result.as_ref()) }}

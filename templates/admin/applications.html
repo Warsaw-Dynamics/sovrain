@@ -1,0 +1,37 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/applications-region.html" as applications_region %}
+{% call layout::layout(title = "Applications", csrf_token = page.csrf_token, current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "applications", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Applications</h1>
+          <p class="panel-lede">Applications wired to this organization.</p>
+        </div>
+        <div class="cluster">
+          <a class="btn btn-primary btn-sm" href="/admin/applications/new">Add application</a>
+        </div>
+      </div>
+
+      <form id="apps-form" method="get" action="/admin/applications"
+            hx-get="/admin/applications" hx-target="#applications-region" hx-swap="outerHTML"
+            hx-push-url="true" hx-trigger="input changed delay:300ms, change">
+        <div class="toolbar">
+          <div class="toolbar-search field">
+            <input class="form-control" type="search" name="q" placeholder="Search applications"
+                   value="{{ view.q }}" aria-label="Search applications" />
+          </div>
+          <div class="segmented" role="group" aria-label="Filter by status">
+            <label class="segmented-item"><input type="radio" name="status" value="all"{% if view.status == "all" %} checked{% endif %} /><span data-label="All">All</span></label>
+            <label class="segmented-item"><input type="radio" name="status" value="active"{% if view.status == "active" %} checked{% endif %} /><span data-label="Active">Active</span></label>
+            <label class="segmented-item"><input type="radio" name="status" value="disabled"{% if view.status == "disabled" %} checked{% endif %} /><span data-label="Disabled">Disabled</span></label>
+          </div>
+        </div>
+
+        {{ applications_region::applications_region(view = view) }}
+      </form>
+    </main>
+  </div>
+{% endcall %}

@@ -1,0 +1,23 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "No access to " ~ application_name) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">No access to {{ application_name }}</h1>
+      </div>
+    </header>
+
+    <div class="alert alert-danger" role="alert">
+      You are signed in as <strong>{{ signed_in_as }}</strong>, but you have no access to {{ application_name }}.
+    </div>
+
+    <p class="small text-muted">
+      Ask an administrator of your organization to add you to a group with access, then try again.
+    </p>
+
+    <div class="footer-links">
+      <a href="{{ switch_account_url|href }}">Sign in with another account</a>
+      <a href="/home">Back to home</a>
+    </div>
+  </div>
+{% endcall %}

@@ -1,0 +1,10 @@
+{% macro delegations_owner_error(message: Option<&str> = None) %}
+
+{# Always on the page, so the owner picker has something to swap when somebody is picked. #}
+{% if let Some(message) = message %}
+  <span class="invalid-feedback d-block" id="dlg-owner-error" role="alert">{{ message }}</span>
+{% else %}
+  <span id="dlg-owner-error" hidden></span>
+{% endif %}
+{% endmacro %}
+{{ delegations_owner_error(message = message.as_deref()) }}

@@ -1,0 +1,23 @@
+{% macro hero(home) %}
+
+<header class="home-hero bg-mix" data-bg="mix">
+  <span class="bg-aurora-blob bg-aurora-blob-1" aria-hidden="true"></span>
+  <span class="bg-aurora-blob bg-aurora-blob-2" aria-hidden="true"></span>
+  <span class="bg-aurora-blob bg-aurora-blob-3" aria-hidden="true"></span>
+  <div class="home-hero-inner">
+    <span class="shell-eyebrow">{{ home.org_name }}</span>
+    <h1 class="home-hero-title">{{ home.greeting }},<br /><span class="home-hero-name">{{ home.name }}.</span></h1>
+    {% if let Some(previous) = home.previous_sign_in %}
+      <p class="home-hero-meta m-0">
+        <span class="status-dot status-dot-ok" aria-hidden="true"></span>
+        Previous sign-in <time datetime="{{ previous.at }}">{{ previous.at }}</time>
+        &middot; {{ previous.user_agent }}
+        {% if let Some(ip) = previous.ip %}
+          &middot; {{ ip }}
+        {% endif %}
+        &middot; <a href="/profile/session">Not you? Review sessions</a>
+      </p>
+    {% endif %}
+  </div>
+</header>
+{% endmacro %}

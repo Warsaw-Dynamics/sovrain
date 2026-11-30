@@ -1,0 +1,29 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% import "auth/fragments/security-key-setup.html" as security_key_setup %}
+{% call layout::layout(
+    title = "Add " ~ kind.noun(),
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "security", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Add a {{ kind.noun() }}</h1>
+        <p class="profile-shell-subtitle">{% if kind.is_passkey() %}Click Create passkey and save it on this device, your phone or your password manager.{% else %}Insert your key, click Use security key and touch the key when your browser asks.{% endif %}</p>
+      </header>
+
+      {% let fields %}
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+      {% endlet %}
+      {% let cancel %}
+            <a class="btn btn-ghost" href="/profile/security">Cancel</a>
+      {% endlet %}
+      {{ security_key_setup::security_key_setup(kind = kind, action = "/profile/security/keys/confirm",
+          options = options, expires_in_millis = expires_in_millis, fields = fields, cancel = cancel) }}
+
+    </div>
+  </main>
+{% endcall %}

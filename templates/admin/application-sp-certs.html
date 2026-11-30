@@ -1,0 +1,101 @@
+{% import "admin/add-panel.html" as add_panel %}
+{% import "partials/icon.html" as icon %}
+{% macro application_sp_certs(view, oob: bool = false) %}
+{% let base = "/admin/applications/" ~ view.app.id %}
+<div id="sp-certs-region"{% if *oob %} hx-swap-oob="outerHTML"{% endif %}>
+
+  {% if view.has_metadata_source() %}
+    <div class="card-strip small text-muted">
+      Certificates removed from the imported metadata enter a <strong>7-day grace period</strong> before they're dropped from trust.
+    </div>
+  {% endif %}
+
+  <div class="table-responsive">
+  <table class="signin-table table-flush">
+    <thead>
+      <tr>
+        <th>Use</th>
+        <th>Fingerprint</th>
+        <th>Algorithm</th>
+        <th>Valid to</th>
+        <th>Source</th>
+        <th class="row-actions"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in view.certs.iter() %}
+        <tr>
+          <td class="{% if c.is_pending_removal() %}text-body-tertiary{% endif %}">{{ c.cert.cert_use.as_str() }}</td>
+          <td class="font-monospace text-break {% if c.is_pending_removal() %}text-body-tertiary{% endif %}">{{ c.cert.fingerprint }}</td>
+          <td class="font-monospace {% if c.is_pending_removal() %}text-body-tertiary{% endif %}">{% if let Some(algorithm) = c.cert.algorithm %}{{ algorithm }}{% endif %}</td>
+          <td class="font-monospace {% if c.is_pending_removal() %}text-body-tertiary{% endif %}">
+            {% if let Some(valid_to) = c.valid_to %}<time datetime="{{ valid_to }}">{{ valid_to }}</time>{% endif %}
+          </td>
+          <td>
+            <span class="badge badge-sm">{{ c.cert.source.as_str().to_lowercase() }}</span>
+            {% if let Some(removal_ends_at) = c.removal_ends_at %}
+              <div class="small text-body-secondary text-warning mt-1">pending removal &middot; ends <time datetime="{{ removal_ends_at }}">{{ removal_ends_at }}</time></div>
+            {% endif %}
+          </td>
+          <td class="row-actions">
+            {% if c.is_pending_removal() %}
+              <button class="btn btn-ghost btn-sm" type="button"
+                      hx-post="{{ base }}/certs/{{ c.cert.id }}/keep" hx-target="#sp-certs-region" hx-swap="outerHTML"
+                      title="Convert to manual entry so it isn't removed when the grace period ends.">Keep</button>
+            {% endif %}
+            <button class="btn-icon" type="button"
+                    hx-post="{{ base }}/certs/{{ c.cert.id }}/remove" hx-target="#sp-certs-region" hx-swap="outerHTML"
+                    aria-label="{% if c.is_pending_removal() %}Remove now{% else %}Remove{% endif %}"
+                    title="{% if c.is_pending_removal() %}Remove immediately, skipping the grace period.{% else %}Remove this trusted certificate.{% endif %}">{{ icon::icon(name = "trash") }}</button>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if view.certs.is_empty() %}
+    <div class="empty-state">
+      <span class="empty-state-icon" aria-hidden="true">{{ icon::icon(name = "shield-check", size = 18) }}</span>
+      <span class="empty-state-title">No trusted certificates</span>
+      <span class="empty-state-text">Upload an SP signing certificate to verify signed requests.</span>
+    </div>
+  {% endif %}
+
+  {% let fields %}
+        <div class="vstack gap-3" style="width:100%">
+          <p class="small text-muted m-0">Manual entries are tracked independently of the metadata URL &mdash; they aren't removed by metadata refresh.</p>
+          <div class="grid-2">
+            <div class="field">
+              <label class="form-label" for="cert-use">Use</label>
+              <select class="form-select" id="cert-use" name="use">
+                {% for u in crate::saml::CertificateUse::ALL %}
+                  <option value="{{ u.as_str() }}">{{ u.as_str() }}</option>
+                {% endfor %}
+              </select>
+              <span class="form-text">Most SPs use one cert for both. The <code class="code-inline">use</code> attribute in SP metadata is authoritative when imported.</span>
+            </div>
+            <div class="field">
+              <label class="form-label" for="cert-note">Note (optional)</label>
+              <input class="form-control" id="cert-note" name="note" type="text" placeholder="e.g. pre-staged for Q3 rotation" />
+              <span class="form-text">Shown beside the certificate. Helps future admins understand why it's here.</span>
+            </div>
+          </div>
+          <div class="field">
+            <label class="form-label" for="cert-pem">Certificate (PEM)</label>
+            <textarea class="form-control form-control-code" id="cert-pem" name="pem" rows="10"
+                      placeholder="-----BEGIN CERTIFICATE-----&#10;MIIDdz...&#10;-----END CERTIFICATE-----"></textarea>
+            <span class="form-text">Paste the PEM-encoded X.509 certificate. The fingerprint, algorithm, and validity dates are read from the certificate.</span>
+          </div>
+        </div>
+  {% endlet %}
+  {{ add_panel::add_panel(
+      label = "Add certificate",
+      title = Some("New certificate"),
+      form_id = "add-cert-form",
+      post = base ~ "/certs",
+      target = "#sp-certs-region",
+      fields = fields) }}
+
+</div>
+{% endmacro %}
+{{ application_sp_certs(view = view, oob = false) }}

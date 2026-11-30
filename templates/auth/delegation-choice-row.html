@@ -1,0 +1,18 @@
+{% macro delegation_choice_row(row, picked: str) %}
+
+<li data-dlg-q="{{ row.filter_key }}">
+  <label class="dlg-choice">
+    <input type="radio" name="choice" value="{{ row.value }}"{{ row.owner_first_name.as_deref()|attr("data-dlg-first") }}
+          {% if row.value.as_str() == picked && !row.disabled %} checked{% endif %}{{ row.disabled|attr("disabled") }} />
+    <span class="avatar avatar-sm">{{ row.initials }}</span>
+    <span>
+      <span class="dlg-choice-name">{{ row.name }}</span>
+      {% if let Some(warn) = row.warn %}
+        <span class="dlg-choice-sub dlg-choice-sub-warn">{{ warn }}</span>
+      {% else %}
+        <span class="dlg-choice-sub">{{ row.sub }}</span>
+      {% endif %}
+    </span>
+  </label>
+</li>
+{% endmacro %}

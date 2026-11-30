@@ -1,0 +1,86 @@
+{% import "admin/branding-colour.html" as branding_colour %}
+{% macro branding_region(view, csrf_token = "") %}
+
+{% let f = view.form %}
+<form id="branding-region" class="vstack gap-3 branding" data-branding
+      hx-post="/admin/branding" hx-encoding="multipart/form-data" hx-target="this" hx-swap="outerHTML"
+      hx-disable="this" method="post" action="/admin/branding" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+
+  <section class="card form-card">
+    <div class="card-header"><h2 class="card-title">App identity</h2></div>
+    <div class="card-body">
+      <label class="field">
+        <span class="form-label">Application name</span>
+        <input class="form-control" name="appName" value="{{ f.app_name }}" maxlength="40" required data-branding-name />
+        {% if view.has_error("appName") %}<span class="invalid-feedback d-block">{{ view.error("appName") }}</span>{% endif %}
+        <span class="form-text">Shown in the header, on sign-in pages and in emails.</span>
+      </label>
+      <label class="field">
+        <span class="form-label">Title prefix</span>
+        <input class="form-control" name="titlePrefix" value="{{ f.title_prefix }}" maxlength="40" data-branding-prefix />
+        {% if view.has_error("titlePrefix") %}<span class="invalid-feedback d-block">{{ view.error("titlePrefix") }}</span>{% endif %}
+        <span class="form-text">Browser tab: <code data-branding-tab>{{ view.tab_title() }}</code>. Leave empty for just the page name.</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="card form-card">
+    <div class="card-header"><h2 class="card-title">Theme appearance</h2></div>
+    <div class="card-body branding-themes">
+      {% for theme in crate::web::page::Theme::ALL %}
+        {% let s = theme.slug() %}
+        <fieldset class="branding-theme" data-branding-mode="{{ s }}">
+          <legend class="branding-theme-title">{{ view.mode_title(theme) }}</legend>
+
+          <div class="branding-preview branding-preview-{{ s }}" data-branding-preview="{{ s }}">
+            <span class="branding-preview-logo" data-branding-preview-icon="{{ s }}"></span>
+            <span data-branding-preview-name>{{ f.app_name }}</span>
+            <span class="branding-preview-nav">Users · Groups · Applications</span>
+          </div>
+
+          <div class="branding-rows">
+            <span class="branding-rows-label">App icon</span>
+            <div>
+              <div class="upload-tile">
+                <label class="upload-tile-tile" title="Upload icon">
+                  <span class="branding-icon-preview" data-branding-icon-preview="{{ s }}"
+                        data-src="{{ view.icon_url(theme) }}" data-initials="{{ view.initials() }}"></span>
+                  <input type="file" id="{{ s }}-icon" name="{{ s }}Icon" accept="image/png,image/svg+xml"
+                         aria-label="{{ view.mode_name(theme) }} mode app icon"
+                         data-branding-icon-input="{{ s }}" data-max-bytes="{{ crate::domain::branding::MAX_ICON_BYTES }}" />
+                </label>
+                <div class="upload-tile-meta">
+                  <span>
+                    <label class="upload-tile-action" for="{{ s }}-icon">Upload</label>
+                    &middot;
+                    <button class="upload-tile-action upload-tile-action-muted" type="button"
+                            data-branding-icon-remove="{{ s }}">Remove</button>
+                  </span>
+                  <span class="form-text">PNG or SVG, up to 128 KB; 128×128 works best.</span>
+                </div>
+              </div>
+              <input type="hidden" name="{{ s }}IconRemove" value="" data-branding-icon-remove-flag="{{ s }}" />
+              <span class="invalid-feedback d-block" data-branding-icon-error="{{ s }}">{{ view.error(view.field(theme, "Icon")) }}</span>
+            </div>
+
+            <span class="branding-rows-label">Header</span>
+            {{ branding_colour::branding_colour(label = view.colour_label(theme, "header colour"), name = view.field(theme, "HeaderBg"), value = view.header_bg(theme), error = view.error(view.field(theme, "HeaderBg")), presets = view.bg_presets(theme)) }}
+
+            <span class="branding-rows-label">Text</span>
+            {{ branding_colour::branding_colour(label = view.colour_label(theme, "header text colour"), name = view.field(theme, "HeaderFg"), value = view.header_fg(theme), error = view.error(view.field(theme, "HeaderFg")), presets = view.fg_presets(theme)) }}
+          </div>
+        </fieldset>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="branding-footer">
+    <span class="branding-footer-status" data-branding-status>{% if view.saved.is_default() %}Using defaults{% else %}Saved{% endif %}</span>
+    <button class="btn btn-ghost btn-sm" type="button" hx-post="/admin/branding/reset" hx-target="#branding-region"
+            hx-confirm="Reset branding to the Sovrain defaults? Icons are removed.">Reset to default</button>
+    <button class="btn btn-primary btn-sm" type="submit">Save changes</button>
+  </div>
+</form>
+{% endmacro %}
+{{ branding_region(view = view, csrf_token = csrf_token) }}

@@ -1,0 +1,16 @@
+{% import "admin/save-indicator.html" as save_indicator %}
+{# Auto-saving on/off setting: title and hint on the left, a switch on the right, with its own
+     save indicator. Posts the closest form on change; the indicator is scoped to this row only. #}
+{% macro checkbox_field(name, checked: bool, label, post, hint: Option<&str> = None, disabled: bool = false) %}
+
+<div class="field toggle-row" data-save-scope>
+  <label class="toggle-row-text" for="toggle-{{ name }}">
+    <span class="toggle-row-title">{{ label|safe }} {{ save_indicator::save_indicator() }}</span>
+    {% if let Some(hint) = hint %}
+      <span class="toggle-row-hint">{{ hint }}</span>
+    {% endif %}
+  </label>
+  <input class="form-switch-input" type="checkbox" role="switch" id="toggle-{{ name }}" name="{{ name }}"{% if *checked %} checked{% endif %}{% if *disabled %} disabled{% endif %}
+         hx-post="{{ post }}" hx-trigger="change" hx-include="closest form" hx-swap="none" />
+</div>
+{% endmacro %}

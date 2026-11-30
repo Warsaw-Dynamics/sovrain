@@ -1,0 +1,325 @@
+{% import "partials/icon.html" as icon %}
+{% import "admin/domain-copy.html" as domain_copy %}
+{% macro domain_region(view) %}
+{# A wizard (domain, DNS records, verify), then the overview of a primary domain. The dialogs sit inside
+     the region, so a swap while one is open would tear it out of the page and leave it unclickable: the poll skips
+     a round while any dialog is open. Confirm buttons close their dialog first. All requests share one queue on the
+     region; a poll gives way to anything the admin clicks, so its late answer cannot undo the click.
+     htmx 4 reads a trigger filter only bound to the event name (every[...] 15s), and the filter ends at the first ],
+     so it asks for dialog:modal rather than dialog[open]: every dialog here opens with showModal(). #}
+{% let stage = view.stage() %}
+<div id="domain-region" class="vstack gap-3" hx-sync:inherited="#domain-region">
+  {% if view.is_polling() %}
+    <div hidden hx-get="/admin/domain?stage=verify" hx-sync="#domain-region:abort" hx-trigger="every[!document.querySelector('dialog:modal')] 15s" hx-target="#domain-region" hx-swap="outerHTML"></div>
+  {% endif %}
+  {% if view.has_alert() %}
+    <div class="alert alert-danger" role="alert">{{ view.error }}</div>
+  {% endif %}
+
+  {% if stage != "OVERVIEW" %}
+    <ol class="domain-steps">
+      {% for step in view.steps() %}
+        <li class="{{ step.css_class() }}"><span class="step-n">{{ step.number }}</span><div><div class="step-t">{{ step.title }}</div><div class="step-d">{{ step.detail }}</div></div></li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+
+  {% if stage == "DOMAIN" %}
+    <form class="card form-card" hx-post="/admin/domain" hx-target="#domain-region" hx-swap="outerHTML">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Which domain should your users sign in at?</h2>
+          <p class="small text-body-secondary domain-sub">Adding it changes nothing for your users. They keep signing in at {{ view.platform_host }} until you activate the new domain.</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="field{% if view.has_host_error() %} field-error{% endif %}">
+          <label class="form-label" for="domain-host">Domain</label>
+          <div class="affix">
+            <span class="affix-pre">https://</span>
+            <input class="form-control form-control-code" id="domain-host" type="text" name="host" value="{{ view.input }}" placeholder="login.example.com" autocomplete="off" required />
+          </div>
+          {% if view.has_host_error() %}
+            <span class="invalid-feedback d-block" role="alert">{{ view.error }}</span>
+          {% endif %}
+          <span class="form-text">A subdomain you control, for example login.acme.com. A trailing dot and upper case are fine. Not allowed: an IP address or an address under {{ view.landing_host() }}.</span>
+        </div>
+      </div>
+      <div class="card-footer domain-foot">
+        <span></span>
+        <button class="btn btn-primary btn-busy" type="submit">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          <span data-busy-label>Adding&hellip;</span>
+          <span data-busy-idle>Continue</span>
+        </button>
+      </div>
+    </form>
+  {% endif %}
+
+  {% if stage == "RECORDS" %}
+    <section class="card form-card domain-dns">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Add two records at your DNS provider</h2>
+          <p class="small text-body-secondary domain-sub">Sign in where you manage DNS for <strong>{% if view.has_zone() %}{{ view.zone }}{% else %}{{ view.host }}{% endif %}</strong> and create these CNAME records. The first sends sign-in traffic to us, the second lets us issue the HTTPS certificate.</p>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table domain-records">
+          <thead><tr><th>Type</th><th>Name</th><th>Target</th></tr></thead>
+          <tbody>
+            {% for r in view.records() %}
+              <tr>
+                <td><span class="chip">{{ r.kind }}</span></td>
+                <td><span class="domain-val"><code>{{ r.relative_name }}<span class="domain-zone">{{ r.zone_suffix() }}</span></code><button class="btn-icon btn-icon-sm" type="button" data-copy-url="{{ r.relative_name }}" aria-label="Copy name" title="Copy name">{{ icon::icon(name = "copy") }}</button></span></td>
+                <td>{{ domain_copy::domain_copy(value = r.target, label = "Copy target") }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer domain-foot">
+        <span class="small text-body-secondary domain-foot-note">
+          {% if view.has_zone() %}
+            Names are copied without <strong>.{{ view.zone }}</strong>, which most DNS panels add themselves.
+          {% endif %}
+          Turn off any proxy or CDN for both records: they must point straight at the target.
+        </span>
+      </div>
+      <div class="card-footer domain-foot">
+        {% if view.can_change_host() %}
+          <button class="btn btn-ghost btn-sm" type="button"
+                  hx-post="/admin/domain/change" hx-target="#domain-region" hx-swap="outerHTML">&larr; Use another domain</button>
+        {% else %}
+          <button class="btn btn-ghost btn-sm" type="button"
+                  hx-get="/admin/domain?stage=verify" hx-target="#domain-region" hx-swap="outerHTML">&larr; Back</button>
+        {% endif %}
+        <button class="btn btn-primary btn-busy" type="button"
+                hx-post="/admin/domain/check?stage=verify" hx-target="#domain-region" hx-swap="outerHTML" hx-disable="this">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          <span data-busy-label>Checking&hellip;</span>
+          <span data-busy-idle>I've added the records</span>
+        </button>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if stage == "VERIFY" %}
+    <section class="card form-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">{% if view.is_ready() %}{{ view.host }} is verified{% else %}Checking {{ view.host }}{% endif %}</h2>
+          <p class="small text-body-secondary domain-sub">{{ view.lede() }}</p>
+        </div>
+        {% if view.is_pending() %}
+          <div class="domain-head-aside small text-body-secondary">
+            <span data-checked-ago="0" data-next-in="{% if view.is_polling() %}15{% endif %}">Checked 0 s ago</span>
+            <button class="btn btn-secondary btn-sm btn-busy" type="button"
+                    hx-post="/admin/domain/check?stage=verify" hx-target="#domain-region" hx-swap="outerHTML" hx-disable="this">
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+              <span data-busy-label>Checking&hellip;</span>
+              <span data-busy-idle>Check now</span>
+            </button>
+          </div>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <ol class="domain-checks">
+          {% for row in view.checklist() %}
+            <li class="domain-check domain-check-{{ row.state }}">
+              <span class="domain-check-icon">
+                {% if row.state == "ok" %}
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                {% else if row.state == "bad" %}
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                {% else if row.state == "busy" %}
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                {% endif %}
+              </span>
+              <div>
+                <div class="domain-check-t">{{ row.title }}</div>
+                {% if !row.detail.is_empty() %}
+                  <div class="domain-check-d">{{ row.detail }}</div>
+                {% endif %}
+                {% if !row.code.is_empty() %}
+                  <code class="domain-check-code">{{ row.code }}</code>
+                {% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
+      <div class="card-footer domain-foot">
+        <button class="btn btn-ghost btn-sm" type="button"
+                hx-get="/admin/domain?stage=records" hx-target="#domain-region" hx-swap="outerHTML">&larr; Show the records again</button>
+        {% if view.is_ready() %}
+          <span class="domain-foot-acts">
+            <button class="btn btn-ghost btn-sm domain-danger-link" type="button" data-modal-open="domain-remove-modal">Remove {{ view.host }}</button>
+            <button class="btn btn-primary" type="button" data-modal-open="domain-promote-modal">Activate&hellip;</button>
+          </span>
+        {% else %}
+          <button class="btn btn-ghost btn-sm domain-danger-link" type="button" data-modal-open="domain-remove-modal">Cancel setup</button>
+        {% endif %}
+      </div>
+    </section>
+    {% if view.is_ready() %}
+      <p class="small text-muted domain-later">Keep both DNS records: the challenge record is needed again at every certificate renewal.</p>
+    {% endif %}
+  {% endif %}
+
+  {% if stage == "OVERVIEW" %}
+    <div class="domain-head">
+      <div>
+        <div class="domain-head-host">
+          <h2 class="domain-head-title font-monospace">{{ view.host }}</h2>
+          <span class="badge {{ view.state_badge() }}">{{ view.state_label() }}</span>
+          {% if view.has_routing_warning() %}
+            <span class="badge text-bg-warning">Not routing</span>
+          {% endif %}
+          {% if view.has_renewal_warning() %}
+            <span class="badge text-bg-warning">Renewal at risk</span>
+          {% endif %}
+        </div>
+        <p class="small text-body-secondary domain-head-lede">{{ view.lede() }}</p>
+      </div>
+      <div class="domain-head-aside small text-body-secondary">
+        <span data-checked-ago="0" data-next-in="">Checked 0 s ago</span>
+        {# a fresh read of DNS and the stored certificate; no retry, which would hide a renewal error until it fails again #}
+        <button class="btn btn-secondary btn-sm btn-busy" type="button"
+                hx-get="/admin/domain" hx-target="#domain-region" hx-swap="outerHTML" hx-disable="this">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          <span data-busy-label>Checking&hellip;</span>
+          <span data-busy-idle>Check now</span>
+        </button>
+      </div>
+    </div>
+
+    {% if view.has_renewal_warning() %}
+      <div class="alert alert-warning" role="alert">
+        <span class="alert-heading">{{ view.warning_title() }}</span>
+        <span class="alert-body">{{ view.warning_text() }}</span>
+        <div class="domain-alert-acts">
+          <button class="btn btn-secondary btn-sm" type="button" data-copy-url="{{ view.challenge_record_text() }}">Copy record</button>
+        </div>
+      </div>
+    {% endif %}
+
+    <section class="card form-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Endpoints</h2>
+          <p class="small text-body-secondary domain-sub">Values for your applications' settings.</p>
+        </div>
+      </div>
+      <dl class="domain-kv">
+        <dt>OIDC issuer</dt><dd>{{ domain_copy::domain_copy(value = view.issuer(), label = "Copy issuer") }}</dd>
+        <dt>OIDC discovery</dt><dd>{{ domain_copy::domain_copy(value = view.discovery_url(), label = "Copy discovery URL") }}</dd>
+        <dt>SAML entity ID</dt><dd>{{ domain_copy::domain_copy(value = view.saml_entity_id(), label = "Copy SAML entity ID pattern") }}</dd>
+        <dt>Recovery</dt><dd>{{ domain_copy::domain_copy(value = view.recovery_url(), label = "Copy recovery URL") }}<span class="small text-muted domain-note">works even if {{ view.host }} is down</span></dd>
+      </dl>
+    </section>
+
+    <section class="card form-card">
+      <div class="card-header"><h2 class="card-title">Health</h2></div>
+      <div class="table-responsive">
+        <table class="table domain-health">
+          <thead><tr><th>Check</th><th>Status</th><th>Detail</th></tr></thead>
+          <tbody>
+            {% for row in view.health() %}
+              <tr>
+                <td><strong>{{ row.label }}</strong></td>
+                <td><span class="badge {% if row.ok %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ row.badge }}</span></td>
+                <td class="text-muted domain-detail">{{ row.detail }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="danger">
+      <h2 class="danger-title">Danger zone</h2>
+      <div class="danger-row">
+        <div>
+          <strong>Remove domain</strong>
+          <div class="danger-desc">{{ view.remove_text() }}</div>
+        </div>
+        <button class="btn btn-danger btn-sm" type="button" data-modal-open="domain-remove-modal">Remove domain&hellip;</button>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if view.is_ready() %}
+    <dialog class="modal domain-modal" id="domain-promote-modal" aria-labelledby="domain-promote-title">
+      <div class="modal-header"><h3 class="modal-title" id="domain-promote-title">Activate {{ view.host }}?</h3></div>
+      <div class="modal-body">
+        <p>Sign-in moves to <strong>{{ view.host }}</strong>. Everyone is signed out and signs in again.</p>
+        {# one row per change: what it is, the old value struck through, then the new one #}
+        <div class="act-changes">
+          <div class="act-k">OIDC issuer</div><div class="act-old"><s><code>{{ view.platform_origin }}</code></s></div><div class="act-arrow" aria-hidden="true">&rarr;</div><div class="act-new"><code>{{ view.issuer() }}</code></div>
+          <div class="act-k">SAML entity ID</div><div class="act-old"><s><code>{{ view.platform_origin }}/saml/&lt;app&gt;</code></s></div><div class="act-arrow" aria-hidden="true">&rarr;</div><div class="act-new"><code>{{ view.issuer() }}/saml/&lt;app&gt;</code></div>
+          <div class="act-k">{{ view.platform_host }}</div><div class="act-old"><s>Serves sign-in</s></div><div class="act-arrow" aria-hidden="true">&rarr;</div><div class="act-new">Redirects to {{ view.host }}<span class="act-why">except the recovery pages</span></div>
+        </div>
+        {% if !view.app_names.is_empty() %}
+          <div class="alert alert-warning">
+            <span class="alert-heading">{{ view.apps_title() }}</span>
+            <span class="alert-body">{{ view.apps_text() }}</span>
+            <div class="chips act-apps">
+              {% for app in view.app_chips() %}
+                <span class="chip">{{ app }}</span>
+              {% endfor %}
+              {% if view.more_apps() > 0 %}
+                <a class="chip chip-more" href="/admin/applications">and {{ view.more_apps() }} more</a>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+        {% if view.key_holders > 0 %}
+          <div class="alert alert-warning">
+            <span class="alert-heading">Passkeys and security keys stop working</span>
+            <span class="alert-body">{{ view.keys_text() }}</span>
+          </div>
+        {% endif %}
+        <p class="act-note">If {{ view.host }} ever stops working, remove it at <code>{{ view.recovery_url() }}</code>.</p>
+      </div>
+      <div class="modal-footer act-foot">
+        <span class="act-note">Not now? {{ view.host }} stays ready.</span>
+        <span class="act-foot-btns">
+          <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Cancel</button>
+          <button class="btn btn-primary btn-sm" type="button"
+                  onclick="this.closest('dialog').close()"
+                  hx-post="/admin/domain/primary" hx-target="#domain-region" hx-swap="outerHTML">Activate</button>
+        </span>
+      </div>
+    </dialog>
+  {% endif %}
+
+  {% if view.has_domain() %}
+    <dialog class="modal domain-modal" id="domain-remove-modal" aria-labelledby="domain-remove-title" data-confirm-host="{% if view.remove_needs_type() %}{{ view.host }}{% endif %}">
+      <div class="modal-header"><h3 class="modal-title" id="domain-remove-title">Remove {{ view.host }}?</h3></div>
+      <div class="modal-body">
+        <p>{{ view.remove_text() }}</p>
+        {% if view.is_primary() && view.key_holders > 0 %}
+          <div class="alert alert-warning">
+            <span class="alert-heading">Passkeys and security keys stop working</span>
+            <span class="alert-body">{{ view.keys_text() }}</span>
+          </div>
+        {% endif %}
+        {% if view.remove_needs_type() %}
+          <div class="field">
+            <label class="form-label" for="domain-remove-host">Type <code class="font-monospace">{{ view.host }}</code> to confirm</label>
+            <input class="form-control form-control-code" id="domain-remove-host" type="text" name="host" autocomplete="off" data-confirm-typed />
+          </div>
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost btn-sm" type="button" data-modal-close>Cancel</button>
+        <button class="btn btn-danger btn-sm" type="button" data-confirm-ok{% if view.remove_needs_type() %} disabled{% endif %}
+                onclick="this.closest('dialog').close()"
+                hx-post="/admin/domain/remove" hx-include="closest dialog" hx-target="#domain-region" hx-swap="outerHTML">Remove domain</button>
+      </div>
+    </dialog>
+  {% endif %}
+</div>
+{% endmacro %}
+{{ domain_region(view = view) }}

@@ -1,0 +1,15 @@
+{% import "admin/checkbox-field.html" as checkbox_field %}
+{% macro application_two_step(app) %}
+
+<section class="card form-card">
+  <div class="card-header"><h3 class="card-title">Two-step sign-in</h3><span class="section-meta">app.two_step</span></div>
+  <div class="card-body">
+    <form class="form">
+      {% let label %}<strong>Require two-step sign-in</strong>{% endlet %}
+      {{ checkbox_field::checkbox_field(name = "require_two_step", checked = app.require_two_step,
+          label = label, post = "/admin/applications/" ~ app.id ~ "/two-step",
+          hint = Some("People who signed in with only a password confirm a second step before they reach this application.")) }}
+    </form>
+  </div>
+</section>
+{% endmacro %}

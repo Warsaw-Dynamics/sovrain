@@ -1,0 +1,2 @@
+# 100 columns splits SQL bindings, messages and struct literals over many lines.
+max_width = 120

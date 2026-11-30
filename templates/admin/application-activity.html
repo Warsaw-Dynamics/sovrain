@@ -1,0 +1,32 @@
+{% import "admin/application-auth-events.html" as application_auth_events %}
+{% macro application_activity(application_id, events, result: Option<&crate::web::admin::applications::Diagnostic> = None) %}
+{% let base = "/admin/applications/" ~ application_id %}
+<div id="activity-region" class="vstack gap-3">
+  {% if let Some(result) = result %}
+    {% if result.passed %}
+      <div class="alert alert-success">Test passed in {{ result.elapsed_millis }}&nbsp;ms &mdash; {{ result.message }}</div>
+    {% else %}
+      <div class="alert alert-danger">Test failed &mdash; {{ result.message }}</div>
+    {% endif %}
+  {% endif %}
+  <div class="sub-block">
+    <strong>Run a test sign-in</strong>
+    <p class="small text-muted m-0 mt-1">Signs and verifies a minimal SAML assertion to confirm the active signing key is working.</p>
+    <div class="actions" style="margin-top: var(--space-3)">
+      <button class="btn btn-primary btn-sm" type="button"
+              hx-post="{{ base }}/test-sso"
+              hx-target="#activity-region"
+              hx-swap="outerHTML">Run test SSO</button>
+      <button class="btn btn-secondary btn-sm" type="button"
+              hx-post="{{ base }}/test-slo"
+              hx-target="#activity-region"
+              hx-swap="outerHTML">Test logout</button>
+    </div>
+  </div>
+  <div class="sub-block">
+    <strong>Recent activity</strong>
+    {{ application_auth_events::application_auth_events(events = events) }}
+  </div>
+</div>
+{% endmacro %}
+{{ application_activity(application_id = application_id, events = events, result = result.as_ref()) }}

@@ -1,0 +1,17 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Ask your administrator", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Ask your administrator</h1>
+        <p class="login-subtitle">{{ reason.message() }}</p>
+      </div>
+    </header>
+
+    <div class="alert alert-info">An administrator of <strong>{{ org }}</strong> can reset this from the user's page.</div>
+
+    <div class="footer-links">
+      <a href="/login">Back to sign in</a>
+    </div>
+  </div>
+{% endcall %}

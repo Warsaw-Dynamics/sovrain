@@ -1,0 +1,15 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Link not usable here", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Open this link in the browser where you signed in</h1>
+        <p class="login-subtitle">It works only there, once, and only until it expires. If it expired or was used, sign in again and ask for a new one.</p>
+      </div>
+    </header>
+
+    <div class="footer-links">
+      <a href="/login">Back to sign in</a>
+    </div>
+  </div>
+{% endcall %}

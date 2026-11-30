@@ -1,0 +1,147 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "partials/price.html" as price %}
+{% call layout::layout(title = "License", current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "license", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">License</h1>
+          {% if cloud.is_some() %}
+          <p class="panel-lede">Your organization runs on a monthly subscription. Keep the billing details below up to date.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="vstack gap-3">
+{% if let Some(cloud) = cloud %}
+        {% if saved %}<div class="notice notice-success">Billing details saved.</div>{% endif %}
+        <section class="release">
+          <div class="release-current">
+            <span class="eyebrow">Subscription</span>
+            <code class="release-version">{{ cloud.headline }}</code>
+          </div>
+          <div class="release-state">
+            <span class="status-line">{{ cloud.status }}</span>
+            <span class="text-xs muted">{{ cloud.detail }}</span>
+          </div>
+        </section>
+
+        <div class="detail-grid detail-grid-halves">
+          <div class="vstack gap-3">
+            <section class="card card-compact">
+              <div class="card-header"><h2 class="card-title">Subscription</h2></div>
+              <div class="card-body vstack">
+                <dl class="kv">
+                  {% for fact in cloud.facts %}<dt>{{ fact.0 }}</dt><dd>{{ fact.1 }}</dd>{% endfor %}
+                </dl>
+                {{ price::price_summary(cloud.price) }}
+              </div>
+            </section>
+
+            <section class="card card-compact">
+              <div class="card-header"><h2 class="card-title">Seats per period</h2></div>
+              <div class="card-body">
+                {% if cloud.measurements.is_empty() %}
+                  <p class="small text-body-secondary">No period has been counted yet.</p>
+                {% else %}
+                  <table class="table table-compact">
+                    <thead><tr><th>Period</th><th>Seats</th></tr></thead>
+                    <tbody>
+                      {% for row in cloud.measurements %}<tr><td><code>{{ row.starts }}</code> to <code>{{ row.ends }}</code></td><td>{{ row.seats }}</td></tr>{% endfor %}
+                    </tbody>
+                  </table>
+                {% endif %}
+              </div>
+            </section>
+          </div>
+
+          <aside class="vstack gap-3">
+            <section class="card card-compact">
+              <div class="card-header"><h2 class="card-title">Billing details</h2></div>
+              {% include "admin/billing-details.html" %}
+            </section>
+          </aside>
+        </div>
+{% else %}
+        {% if saved %}<div class="notice notice-success">License saved.</div>{% endif %}
+        <section class="release">
+          <div class="release-current">
+            <span class="eyebrow">License</span>
+            <code class="release-version">{{ view.headline }}</code>
+          </div>
+          <div class="release-state">
+            <span class="status-line">{{ view.status }}</span>
+            <span class="text-xs muted">{{ view.detail }}</span>
+          </div>
+        </section>
+
+        <div class="detail-grid">
+          <section class="card card-compact">
+            <div class="card-header"><h2 class="card-title">This organization</h2></div>
+            <div class="card-body">
+              <dl class="kv">
+                {% if view.in_trial %}<dt>trial started</dt><dd><code>{{ view.first_started }}</code></dd>
+                <dt>trial ends</dt><dd><code>{{ view.trial_ends }}</code></dd>{% endif %}
+                <dt>plan</dt><dd>Self-hosted license</dd>
+                <dt>users</dt><dd>{{ view.users }}{% if view.licensed %}/{{ view.licensed_users }}{% endif %}</dd>
+                <dt>version</dt><dd><code>{{ view.version }}</code></dd>
+              </dl>
+            </div>
+          </section>
+
+          <aside class="vstack gap-3">
+            <section class="card card-compact">
+              <div class="card-header"><h2 class="card-title">License</h2>{% if view.licensed %}<span class="badge text-bg-success badge-sm">Valid</span>{% endif %}</div>
+              {% if view.licensed %}
+                <div class="card-body vstack">
+                  <dl class="kv">
+                    <dt>Valid from</dt><dd><code>{{ view.valid_from }}</code></dd>
+                    <dt>Valid until</dt><dd><code>{{ view.valid_until }}</code></dd>
+                    <dt>users</dt><dd>{{ view.licensed_users }}</dd>
+                    <dt>instance</dt><dd><code>{{ view.instance }}</code></dd>
+                    <dt>last check</dt><dd>{% if view.offline %}Offline license, not checked online{% else %}{{ view.last_check }}{% endif %}</dd>
+                  </dl>
+                  {{ price::price_summary(view.price) }}
+                  <p class="small">Installation ID <code>{{ view.installation }}</code> · <a href="{{ view.get_license_url }}" target="_blank" rel="noopener">Get a license</a></p>
+                  {% if !view.seats_note.is_empty() %}<div class="notice notice-seats">{{ view.seats_note }}</div>{% endif %}
+                  {% if !view.year_starts.is_empty() %}<p class="small text-body-secondary">Your license starts when the trial ends on {{ view.year_starts }}.</p>{% endif %}
+                  {% if !view.next_license.is_empty() %}<p class="small">{{ view.next_license }}</p>{% endif %}
+                  <form class="vstack gap-3 license-form" method="post" action="/admin/license">
+                    <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+                    {% if !error.is_empty() %}<div class="notice notice-danger">{{ error }}</div>{% endif %}
+                    <label class="field"><span class="form-label">New license</span><input class="form-control" name="token" required placeholder="svl_…" autocomplete="off" data-license-token /></label>
+                    {% if view.offers_start %}
+                    <fieldset class="field license-start" data-license-start hidden>
+                      <legend class="form-label">When the new license starts</legend>
+                      <div class="seat-choice seat-choice-compact">
+                        <label><input type="radio" name="start" value="when-current-ends" checked /><strong>Start when the current license ends</strong></label>
+                        <label><input type="radio" name="start" value="now" /><strong>Replace the current license now</strong></label>
+                      </div>
+                    </fieldset>
+                    {% endif %}
+                    <div class="cluster cluster-end"><button class="btn btn-primary btn-sm" type="submit">Update license</button></div>
+                  </form>
+                </div>
+              {% else %}
+                <form class="card-body vstack" method="post" action="/admin/license">
+                  <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+                  {{ price::price_summary(view.price) }}
+                  <p class="small text-body-secondary">A license keeps Sovrain running after the trial. Up to 10 users is free. Generate it on releases.sovrain.app under <em>Licenses</em>.</p>
+                  <p class="small">Installation ID <code>{{ view.installation }}</code> · <a href="{{ view.get_license_url }}" target="_blank" rel="noopener">Get a license</a></p>
+                  {% if !error.is_empty() %}<div class="notice notice-danger">{{ error }}</div>{% endif %}
+                  <label class="field"><span class="form-label">License</span><input class="form-control" name="token" required placeholder="svl_…" autocomplete="off" /></label>
+                  <div class="cluster cluster-end"><button class="btn btn-primary btn-sm" type="submit">Save license</button></div>
+                </form>
+              {% endif %}
+            </section>
+          </aside>
+        </div>
+{% endif %}
+      </div>
+    </main>
+  </div>
+  <script defer src="/license-start.js"></script>
+  <script defer src="/saved-notice.js"></script>
+{% endcall %}

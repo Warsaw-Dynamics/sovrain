@@ -1,0 +1,15 @@
+{% import "auth/fragments/method-target.html" as method_target %}
+{% import "auth/fragments/method-label.html" as method_label %}
+{% macro second_factor_methods(screen, links) %}
+
+<ul class="method-list">
+  {% for option in screen.options.iter() %}
+    <li>
+      {% let label %}
+        {{ method_label::method_label(method = option.method, description = option.description) }}
+      {% endlet %}
+      {{ method_target::method_target(links = links, method = option.method.param(), link_class = "method-list__item", label = label) }}
+    </li>
+  {% endfor %}
+</ul>
+{% endmacro %}

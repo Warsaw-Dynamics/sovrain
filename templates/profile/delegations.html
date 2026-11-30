@@ -1,0 +1,119 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% import "profile/delegations-mine-region.html" as delegations_mine_region %}
+{% import "profile/delegations-with-region.html" as delegations_with_region %}
+{% import "profile/delegations-activity-region.html" as delegations_activity_region %}
+{% call layout::layout(
+    title = "Shared accounts",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  {% if let Some(current_user) = page.current_user %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "delegations", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Shared accounts</h1>
+        <p class="profile-shell-subtitle">
+          Let a colleague sign in to an application as you, for a limited time. {{ self.application_sees() }} Your profile, password, 2FA and API tokens are never shared.
+        </p>
+      </header>
+
+      {% if let Some(panels) = panels %}
+        <div class="vstack gap-3" data-dlg>
+          <p class="small text-muted m-0">Times in {{ current_user.timezone }}, from your <a href="/profile">profile</a>.</p>
+          <ul class="nav nav-tabs dlg-tabs" role="tablist" aria-label="Shared accounts">
+            <li><button class="nav-link" type="button" role="tab" id="dlg-tab-mine" aria-controls="dlg-panel-mine" data-tab="mine" aria-selected="{{ self.selected("mine") }}" tabindex="{{ self.tabindex("mine") }}">Shared by me</button></li>
+            <li><button class="nav-link" type="button" role="tab" id="dlg-tab-with" aria-controls="dlg-panel-with" data-tab="with" aria-selected="{{ self.selected("with") }}" tabindex="{{ self.tabindex("with") }}">Shared with me <span class="badge badge-sm badge-counter" id="dlg-with-count">{{ panels.with_count }}</span></button></li>
+            <li><button class="nav-link" type="button" role="tab" id="dlg-tab-activity" aria-controls="dlg-panel-activity" data-tab="activity" aria-selected="{{ self.selected("activity") }}" tabindex="{{ self.tabindex("activity") }}">Activity</button></li>
+          </ul>
+
+          <section data-panel="mine" id="dlg-panel-mine" role="tabpanel" aria-labelledby="dlg-tab-mine"{% if self.selected("mine") == "false" %} hidden{% endif %}>
+            <div class="dlg-bar dlg-bar-spaced">
+              <p class="small text-muted m-0">{{ self.mode_note() }}</p>
+              {% if self.can_share() %}
+                <button class="btn btn-primary btn-sm btn-busy" type="button" data-share
+                        hx-get="/profile/delegations/share" hx-target="#dlg-share-body" hx-swap="innerHTML"
+                        hx-disable="this">
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  <span data-busy-idle>Share access</span>
+                  <span data-busy-label>Loading&hellip;</span>
+                </button>
+              {% else if let Some(note) = self.cannot_share_note() %}
+                <span class="small text-muted">{{ note }}</span>
+              {% endif %}
+            </div>
+            <section class="card card-body">
+              <div class="dlg-list">
+                <form id="dlg-mine-form" method="get" action="/profile/delegations"
+                      hx-get="/profile/delegations" hx-target="#dlg-mine-region" hx-swap="outerHTML"
+                      hx-trigger="input[target.type=='search'] delay:300ms, change[target.type!='search']">
+                  <input type="hidden" name="tab" value="mine" />
+                  <div class="toolbar" data-search-toolbar{% if !panels.mine.show_search %} hidden{% endif %}>
+                    <div class="toolbar-group toolbar-search">
+                      <input class="form-control" type="search" name="q" value="{{ panels.mine.q }}"
+                             placeholder="Search person or application" aria-label="Search shared by me" />
+                    </div>
+                  </div>
+                  {{ delegations_mine_region::delegations_mine_region(panel = panels.mine) }}
+                </form>
+              </div>
+            </section>
+          </section>
+
+          <section data-panel="with" id="dlg-panel-with" role="tabpanel" aria-labelledby="dlg-tab-with"{% if self.selected("with") == "false" %} hidden{% endif %}>
+            <div class="dlg-list">
+              <form id="dlg-with-form" method="get" action="/profile/delegations"
+                    hx-get="/profile/delegations" hx-target="#dlg-with-region" hx-swap="outerHTML"
+                    hx-trigger="input[target.type=='search'] delay:300ms, change[target.type!='search']">
+                <input type="hidden" name="tab" value="with" />
+                <div class="toolbar" data-search-toolbar{% if !panels.with.show_search %} hidden{% endif %}>
+                  <div class="toolbar-group toolbar-search">
+                    <input class="form-control" type="search" name="q" value="{{ panels.with.q }}"
+                           placeholder="Search person or application" aria-label="Search shared with me" />
+                  </div>
+                </div>
+                {{ delegations_with_region::delegations_with_region(panel = panels.with) }}
+              </form>
+            </div>
+          </section>
+
+          <section data-panel="activity" id="dlg-panel-activity" role="tabpanel" aria-labelledby="dlg-tab-activity"{% if self.selected("activity") == "false" %} hidden{% endif %}>
+            <section class="card card-body">
+              <div class="dlg-list">
+                <form id="dlg-activity-form" method="get" action="/profile/delegations"
+                      hx-get="/profile/delegations" hx-target="#dlg-activity-region" hx-swap="outerHTML"
+                      hx-trigger="input[target.type=='search'] delay:300ms, change[target.type!='search']">
+                  <input type="hidden" name="tab" value="activity" />
+                  <div class="toolbar" data-search-toolbar{% if !panels.activity.show_search %} hidden{% endif %}>
+                    <div class="toolbar-group toolbar-search">
+                      <input class="form-control" type="search" name="q" value="{{ panels.activity.q }}"
+                             placeholder="Search activity" aria-label="Search activity" />
+                    </div>
+                  </div>
+                  {{ delegations_activity_region::delegations_activity_region(panel = panels.activity) }}
+                </form>
+              </div>
+            </section>
+            <p class="small text-muted">{{ self.activity_note() }}</p>
+          </section>
+        </div>
+
+        {% if self.can_share() %}
+          <dialog class="modal dlg-dialog" id="dlg-share" aria-label="Share access">
+            <div id="dlg-share-body"></div>
+          </dialog>
+        {% endif %}
+      {% else %}
+        <div class="alert alert-info" role="status">
+          Sharing accounts is disabled by your organization. Ask an admin if you need it.
+        </div>
+      {% endif %}
+    </div>
+  </main>
+  <link rel="stylesheet" href="/tom-select/tom-select.css" />
+  <script defer src="/tom-select/tom-select.complete.min.js"></script>
+  <script defer src="/delegations.js"></script>
+  {% endif %}
+{% endcall %}

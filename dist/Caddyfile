@@ -1,0 +1,4 @@
+{$SOVRAIN_HOSTS} {
+	encode zstd gzip
+	reverse_proxy sovrain:8080
+}

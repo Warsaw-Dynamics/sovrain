@@ -1,0 +1,98 @@
+{% import "partials/icon.html" as icon %}
+{% import "partials/delegation-nav-count.html" as delegation_nav_count %}
+{% macro admin_nav(active: str, user_count: i32 = -1, group_count: i32 = -1, attribute_count: i32 = -1, apps: Option<&Vec<crate::web::page::NavApp>> = None, current_app_id: i64 = -1, delegation_count: i32 = -1, license: bool = false, organization: bool = false) -%}
+<aside class="admin-nav" aria-label="Org admin sections">
+  <span class="admin-nav-section">Manage</span>
+  <a class="admin-nav-link {% if active == "users" %}is-active{% endif %}" href="/admin/users">
+    {{ icon::icon(name = "users") }}
+    <span class="admin-nav-label">Users</span>
+    {% if *user_count >= 0 %}<span class="admin-nav-count">{{ user_count }}</span>{% endif %}
+  </a>
+  <a class="admin-nav-link {% if active == "groups" %}is-active{% endif %}" href="/admin/groups">
+    {{ icon::icon(name = "groups") }}
+    <span class="admin-nav-label">Groups</span>
+    {% if *group_count >= 0 %}<span class="admin-nav-count">{{ group_count }}</span>{% endif %}
+  </a>
+  <a class="admin-nav-link {% if active == "attributes" %}is-active{% endif %}" href="/admin/attributes">
+    {{ icon::icon(name = "tag") }}
+    <span class="admin-nav-label">Attributes</span>
+    {% if *attribute_count >= 0 %}<span class="admin-nav-count">{{ attribute_count }}</span>{% endif %}
+  </a>
+  {% if let Some(apps) = apps %}
+    {# A foldable group: the label opens the full list, the rest of the row (chevron) folds the
+         applications away. Open in the Applications section, folded elsewhere. #}
+    <details class="admin-nav-group"{% if active == "applications" %} open{% endif %}>
+      <summary class="admin-nav-link {% if active == "applications" %}{% if *current_app_id < 0 %}is-active{% else %}is-open{% endif %}{% endif %}">
+        {{ icon::icon(name = "grid") }}
+        <a class="admin-nav-label" href="/admin/applications">Applications</a>
+        <span class="admin-nav-chevron" title="Show or hide applications">{{ icon::icon(name = "chevron-down", size = 12) }}</span>
+      </summary>
+      <div class="admin-nav-apps">
+        {% for a in apps.iter() %}
+          <a class="admin-nav-app {% if a.id == *current_app_id %}is-active{% endif %}" href="/admin/applications/{{ a.id }}"{% if a.id == *current_app_id %} aria-current="page"{% endif %}>
+            <span class="admin-nav-mark" aria-hidden="true">{{ a.mark() }}</span>
+            <span class="admin-nav-label">{{ a.name }}</span>
+            <span class="admin-nav-proto">{{ a.protocol }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </details>
+  {% else %}
+    <a class="admin-nav-link {% if active == "applications" %}is-active{% endif %}" href="/admin/applications">
+      {{ icon::icon(name = "grid") }}
+      <span class="admin-nav-label">Applications</span>
+    </a>
+  {% endif %}
+  <a class="admin-nav-link {% if active == "delegations" %}is-active{% endif %}" href="/admin/delegations">
+    {{ icon::icon(name = "share") }}
+    <span class="admin-nav-label">Delegations</span>
+    {% if *delegation_count >= 0 %}{{ delegation_nav_count::delegation_nav_count(count = delegation_count) }}{% endif %}
+  </a>
+  <a class="admin-nav-link {% if active == "domain" %}is-active{% endif %}" href="/admin/domain">
+    {{ icon::icon(name = "globe") }}
+    <span class="admin-nav-label">Custom domain</span>
+  </a>
+  <a class="admin-nav-link {% if active == "api-access" %}is-active{% endif %}" href="/admin/api-access">
+    {{ icon::icon(name = "code") }}
+    <span class="admin-nav-label">API access</span>
+  </a>
+
+  <span class="admin-nav-section">OpenID Connect</span>
+  <a class="admin-nav-link {% if active == "oidc-keys" %}is-active{% endif %}" href="/admin/oidc">
+    {{ icon::icon(name = "key") }}
+    <span class="admin-nav-label">Signing keys</span>
+  </a>
+
+  <span class="admin-nav-section">Security</span>
+  <a class="admin-nav-link {% if active == "two-step" %}is-active{% endif %}" href="/admin/security">
+    {{ icon::icon(name = "shield-check") }}
+    <span class="admin-nav-label">Two-step sign-in</span>
+  </a>
+  <a class="admin-nav-link {% if active == "account-recovery" %}is-active{% endif %}" href="/admin/account-recovery">
+    {{ icon::icon(name = "key-round") }}
+    <span class="admin-nav-label">Account recovery</span>
+  </a>
+
+  <span class="admin-nav-section">Config</span>
+  <a class="admin-nav-link {% if active == "branding" %}is-active{% endif %}" href="/admin/branding">
+    {{ icon::icon(name = "palette") }}
+    <span class="admin-nav-label">Branding</span>
+  </a>
+  <a class="admin-nav-link {% if active == "backup" %}is-active{% endif %}" href="/admin/backup">
+    {{ icon::icon(name = "archive") }}
+    <span class="admin-nav-label">Backup</span>
+  </a>
+  {% if organization %}
+  <a class="admin-nav-link {% if active == "organization" %}is-active{% endif %}" href="/admin/organization">
+    {{ icon::icon(name = "settings") }}
+    <span class="admin-nav-label">Organization</span>
+  </a>
+  {% endif %}
+  {% if license %}
+  <a class="admin-nav-link {% if active == "license" %}is-active{% endif %}" href="/admin/license">
+    {{ icon::icon(name = "key") }}
+    <span class="admin-nav-label">License</span>
+  </a>
+  {% endif %}
+</aside>
+{% endmacro %}

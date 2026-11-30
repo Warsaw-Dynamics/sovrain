@@ -1,0 +1,75 @@
+{% macro group_member_dialogs(group, csrf_token) %}
+
+{# The group page's dialogs, driven by group-picking.js: the "Add members" side panel, the confirmation
+     for removing the selected members, and copying them to another group. Removing and moving show the
+     SP accounts SCIM would deprovision (data-scim-impact). #}
+<dialog class="modal side-panel" data-panel aria-labelledby="panel-title"
+        data-page-size="{{ crate::domain::groups::PICK_PAGE_SIZE }}" data-max-entries="{{ crate::domain::groups::MAX_PASTED_ENTRIES }}"
+        data-max-piece="{{ crate::domain::groups::MAX_PIECE }}" data-max-people="{{ crate::domain::groups::MAX_PEOPLE }}">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="panel-title">Add members to <span data-group-name-text>{{ group.name }}</span></h2>
+      <p class="form-text" data-panel-hint>Search people, paste a list of emails, or import a whole group. Access starts at their next sign-in.</p>
+    </div>
+    <button class="btn-close" type="button" data-panel-close aria-label="Close">&times;</button>
+  </div>
+  <div class="side-panel-tools" data-panel-tools>
+    <input class="form-control" type="search" data-panel-q placeholder="Search name or email, or paste a list"
+           autocomplete="off" aria-label="Search name or email, or paste a list" />
+    <select data-panel-group placeholder="Import from a group&hellip;" aria-label="Import from a group"></select>
+  </div>
+  <div class="modal-body side-panel-body" data-panel-body>
+    <div data-panel-paste></div>
+    <div data-panel-pinned></div>
+    <div class="side-panel-section">
+      <button class="btn btn-ghost btn-sm" type="button" data-panel-back hidden>&larr; Back</button>
+      <span class="form-label" data-panel-title></span>
+      <span class="text-muted font-monospace" data-panel-meta></span>
+    </div>
+    <div data-panel-all></div>
+    <div class="table-responsive table-card"><table class="table"><tbody data-panel-list></tbody></table></div>
+  </div>
+  <div class="modal-footer">
+    <span class="side-panel-count" data-panel-count></span>
+    <button class="btn btn-ghost btn-sm" type="button" data-panel-close>Cancel</button>
+    <button class="btn btn-primary btn-sm btn-busy" type="button" data-panel-add disabled>
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      <span data-busy-idle data-panel-add-label>Add members</span>
+      <span data-busy-label>Adding&hellip;</span>
+    </button>
+  </div>
+</dialog>
+
+{# Not-found emails from a pasted list go to the invite page, which adds the invited people to this group. #}
+<form method="post" action="/admin/users/invite/start" data-panel-invite hidden>
+  <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+  <input type="hidden" name="group" value="{{ group.id }}" />
+  <input type="hidden" name="text" data-panel-invite-text />
+</form>
+
+<dialog class="modal" data-members-dialog aria-labelledby="members-dialog-title">
+  <div class="modal-header">
+    <h3 class="modal-title" id="members-dialog-title" data-members-dialog-title></h3>
+    <button class="btn-close" type="button" data-members-dialog-close aria-label="Close">&times;</button>
+  </div>
+  <div class="modal-body">
+    <p data-members-dialog-text></p>
+    <div data-members-dialog-copy hidden>
+      <select data-members-dialog-target placeholder="Pick a group" aria-label="Group"></select>
+      <label class="checkbox-row members-dialog-move">
+        <input type="checkbox" data-members-dialog-move />
+        <span>Also remove them from <span data-group-name-text>{{ group.name }}</span> (move)</span>
+      </label>
+    </div>
+    <div class="alert alert-warning scim-impact" data-scim-impact role="status" hidden></div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-ghost btn-sm" type="button" data-members-dialog-close>Cancel</button>
+    <button class="btn btn-primary btn-sm btn-busy" type="button" data-members-dialog-ok>
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      <span data-busy-idle data-members-dialog-ok-label></span>
+      <span data-busy-label>Saving&hellip;</span>
+    </button>
+  </div>
+</dialog>
+{% endmacro %}

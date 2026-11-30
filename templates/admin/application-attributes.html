@@ -1,0 +1,65 @@
+{% import "admin/add-panel.html" as add_panel %}
+{% import "partials/icon.html" as icon %}
+{% macro application_attributes(view) %}
+{% let base = "/admin/applications/" ~ view.app.id %}
+<div id="attributes-region">
+  <div class="table-responsive">
+  <table class="map-table table-flush">
+    <thead>
+      <tr>
+        <th>User attribute</th>
+        <th class="map-arrow">&nbsp;</th>
+        <th>SAML attribute name</th>
+        <th class="row-actions"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in view.mappings.iter() %}
+        <tr>
+          <td><span class="font-monospace">{{ m.source_attribute }}</span></td>
+          <td class="map-arrow">{{ icon::icon(name = "arrow-right") }}</td>
+          <td><span class="font-monospace text-secondary">{{ m.saml_attribute_name }}</span></td>
+          <td class="row-actions">
+            <button class="btn-icon" type="button"
+                    hx-post="{{ base }}/mappings/{{ m.id }}/remove"
+                    hx-target="#attributes-region"
+                    hx-swap="outerHTML"
+                    aria-label="Remove {{ m.saml_attribute_name }} mapping" title="Remove mapping">{{ icon::icon(name = "trash") }}</button>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if view.mappings.is_empty() %}
+    <div class="empty-state">
+      <span class="empty-state-icon" aria-hidden="true">{{ icon::icon(name = "tag", size = 18) }}</span>
+      <span class="empty-state-title">No attributes mapped</span>
+      <span class="empty-state-text">The assertion carries only the NameID until you map user attributes here.</span>
+    </div>
+  {% endif %}
+  {% let fields %}
+        <div class="field">
+          <label class="form-label" for="mapping-new-source">User attribute</label>
+          <select class="form-select form-control-code" id="mapping-new-source" name="source">
+            {% for a in view.source_attributes.iter() %}
+              <option value="{{ a }}">{{ a }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <span class="map-arrow">{{ icon::icon(name = "arrow-right") }}</span>
+        <div class="field">
+          <label class="form-label" for="mapping-new-name">SAML attribute name</label>
+          <input class="form-control form-control-code" id="mapping-new-name" type="text" name="saml_name" placeholder="samlAttribute" />
+        </div>
+  {% endlet %}
+  {{ add_panel::add_panel(
+      label = "Add mapping",
+      title = Some("New mapping"),
+      form_id = "add-mapping-form",
+      post = base ~ "/mappings",
+      target = "#attributes-region",
+      fields = fields) }}
+</div>
+{% endmacro %}
+{{ application_attributes(view = view) }}

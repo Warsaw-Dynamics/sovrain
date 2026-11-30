@@ -1,0 +1,18 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/account-recovery-region.html" as account_recovery_region %}
+{% call layout::layout(title = "Account recovery", csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "account-recovery", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Account recovery</h1>
+          <p class="panel-lede">What users can do on their own when they forget a password or can no longer complete two-step sign-in. Email and two-step sign-in are optional per account, so the answer depends on what each account has.</p>
+        </div>
+      </div>
+      {{ account_recovery_region::account_recovery_region(policy = policy, csrf_token = page.csrf_token, unsaved = unsaved) }}
+    </main>
+  </div>
+{% endcall %}

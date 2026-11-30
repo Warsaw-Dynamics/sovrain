@@ -1,0 +1,17 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/attributes-region.html" as attributes_region %}
+{% call layout::layout(title = "Attributes", current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "attributes", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Attributes</h1>
+          <p class="panel-lede">The bank of attributes that can be set on users and mapped into SAML assertions. Built-ins always exist and cannot be removed.</p>
+        </div>
+      </div>
+      {{ attributes_region::attributes_region(view = view) }}
+    </main>
+  </div>
+{% endcall %}

@@ -1,0 +1,213 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/invite-form.html" as invite_form %}
+{% import "admin/user-invitation.html" as user_invitation %}
+{% import "admin/user-reset-link.html" as user_reset_link %}
+{% import "admin/user-attributes.html" as user_attributes %}
+{% import "admin/user-groups.html" as user_groups %}
+{% import "admin/save-indicator.html" as save_indicator %}
+{% import "partials/photo-card.html" as photo_card %}
+{% call layout::layout(title = title(), current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "users", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main admin-main-detail">
+
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/admin/users">users</a></li>
+        <li class="breadcrumb-item active">{% if let Some(view) = view %}{{ view.user.login }}{% else %}invite{% endif %}</li>
+      </ol>
+
+      {% if let Some(view) = view %}
+
+        {% let u = view.user %}
+
+        {% if let Some(error) = error %}
+          <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
+        {% if let (Some(resent), Some(email)) = (resent.as_ref(), view.email()) %}
+          {% if resent.is_sent() %}
+            <div class="alert alert-success" role="status">Invite sent to {{ email }}. Earlier invite links no longer work.</div>
+          {% else %}
+            <div class="alert alert-danger" role="alert">The invite to {{ email }} was not delivered: see Last mail below.</div>
+          {% endif %}
+        {% endif %}
+
+        <header class="page-header">
+          <div class="page-header-top">
+            <span class="avatar avatar-lg" aria-hidden="true"><img src="/admin/users/{{ u.id }}/avatar" alt="" /></span>
+            <div class="page-header-text">
+              <h1 class="page-header-title">{{ u.login }}</h1>
+              <div class="page-header-meta">
+                <code class="code-inline">{{ u.login }}</code>
+                <span class="badge {{ view.badge_class() }}">{{ view.status.name() }}</span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {% if let Some(card) = invitation %}
+          {{ user_invitation::user_invitation(card = card, csrf_token = page.csrf_token, invite_link = invite_link.as_deref()) }}
+        {% endif %}
+
+        {% if let Some(card) = reset_card %}
+          {{ user_reset_link::user_reset_link(card = card, csrf_token = page.csrf_token, reset_link = reset_link.as_deref(), reset_mail = reset_mail.as_ref(), two_step_scope = two_step_scope) }}
+        {% endif %}
+
+        {% if let Some(card) = two_step_card %}
+          {# The card is another area's template, rendered by its own handler code and handed over as markup. #}
+          {{ card|safe }}
+        {% endif %}
+
+        {{ photo_card::photo_card(avatar_src = "/admin/users/" ~ u.id ~ "/avatar", action = "/admin/users/" ~ u.id ~ "/photo", csrf_token = page.csrf_token) }}
+
+        {# ===== Profile ===== #}
+        <section class="card form-card">
+          <div class="card-header">
+            <h2 class="card-title">Profile</h2>
+            <span class="section-meta">user_profiles</span>
+          </div>
+          <div class="card-body">
+                        <form class="form" id="u-profile-form">
+              <div class="grid-2">
+                <div class="field">
+                  <label class="form-label" for="u-email">Email</label>
+                  <input class="form-control" id="u-email" type="email" value="{{ u.login }}" disabled />
+                  <span class="form-text">Read-only after the user accepts the invitation.</span>
+                </div>
+                <div class="field" data-save-scope>
+                  <label class="form-label" for="u-display">Display name
+                    {{ save_indicator::save_indicator() }}
+                  </label>
+                  <input class="form-control" id="u-display" name="display_name" type="text"
+                         {{ view.display_name()|attr("value") }} placeholder="Optional"
+                         hx-post="/admin/users/{{ u.id }}/profile" hx-trigger="input changed delay:600ms"
+                         hx-include="closest form" hx-swap="none" />
+                </div>
+                <div class="field" data-save-scope>
+                  <label class="form-label" for="u-first">First name
+                    {{ save_indicator::save_indicator() }}
+                  </label>
+                  <input class="form-control" id="u-first" name="first_name" type="text"
+                         {{ view.first_name()|attr("value") }} placeholder="Optional"
+                         hx-post="/admin/users/{{ u.id }}/profile" hx-trigger="input changed delay:600ms"
+                         hx-include="closest form" hx-swap="none" />
+                </div>
+                <div class="field" data-save-scope>
+                  <label class="form-label" for="u-last">Last name
+                    {{ save_indicator::save_indicator() }}
+                  </label>
+                  <input class="form-control" id="u-last" name="last_name" type="text"
+                         {{ view.last_name()|attr("value") }} placeholder="Optional"
+                         hx-post="/admin/users/{{ u.id }}/profile" hx-trigger="input changed delay:600ms"
+                         hx-include="closest form" hx-swap="none" />
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        {# ===== Attributes ===== #}
+        <section class="card form-card">
+          <div class="card-header">
+            <h2 class="card-title">Attributes</h2>
+            <span class="section-meta">user_attributes</span>
+          </div>
+          <div class="card-body">
+            <p class="small text-muted" style="margin: 0">Key/value attributes are exposed to SAML applications via attribute mapping.</p>
+            {{ user_attributes::user_attributes(user_id = u.id, attributes = view.attributes, bank_attributes = bank_attributes) }}
+          </div>
+        </section>
+
+        {# ===== Group memberships ===== #}
+        <section class="card form-card" data-save-scope>
+          <div class="card-header">
+            <h2 class="card-title">Group memberships {{ save_indicator::save_indicator() }}</h2>
+            <span class="section-meta">group_memberships</span>
+          </div>
+          <div class="card-body">
+            {{ user_groups::user_groups(user_id = u.id, groups = view.member_groups, own_role = view.own_role) }}
+          </div>
+        </section>
+
+        {# ===== Danger zone ===== #}
+        <section class="danger">
+          <h2 class="danger-title">Danger zone</h2>
+          {% if view.is_suspended() %}
+            <div class="danger-row">
+              <div>
+                <strong>Restore user</strong>
+                <div class="danger-desc">Re-enable sign-in and SAML assertions for this user.</div>
+              </div>
+              <form method="post" action="/admin/users/{{ u.id }}/restore">
+                <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+                <button class="btn btn-danger btn-sm" type="submit">Restore</button>
+              </form>
+            </div>
+          {% else %}
+            <div class="danger-row">
+              <div>
+                <strong>Suspend user</strong>
+                <div class="danger-desc">Block sign-in and SAML assertions until restored. Sessions are terminated immediately.</div>
+              </div>
+              <form method="post" action="/admin/users/{{ u.id }}/suspend">
+                <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+                <button class="btn btn-danger btn-sm" type="submit">Suspend</button>
+              </form>
+            </div>
+          {% endif %}
+          <div class="danger-row">
+            <div>
+              <strong>Remove user</strong>
+              <div class="danger-desc">Permanently delete the user profile, attributes, and group memberships from this organization.</div>
+            </div>
+            <form method="post" action="/admin/users/{{ u.id }}/remove">
+              <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+              <button class="btn btn-danger btn-sm" type="submit">Remove</button>
+            </form>
+          </div>
+        </section>
+
+        <div class="save-bar">
+          <span class="save-bar-message">Each section saves independently.</span>
+          <div class="save-bar-actions">
+            <a class="btn btn-ghost btn-sm" href="/admin/users">Back to users</a>
+          </div>
+        </div>
+
+
+      {% else %}
+
+        {{ invite_form::invite_form(csrf_token = page.csrf_token, form = invite_form, group = group.as_ref()) }}
+
+      {% endif %}
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      document.addEventListener('click', function (e) {
+        var addBtn = e.target.closest('[data-add-kv]');
+        if (addBtn) {
+          var region = addBtn.closest('#user-attributes');
+          var body = region && region.querySelector('[data-kv-body]');
+          var tpl = body && body.querySelector('[data-kv-template]');
+          if (!tpl) return;
+          var tr = tpl.content.firstElementChild.cloneNode(true);
+          body.appendChild(tr);
+          if (window.initSearchableSelects) window.initSearchableSelects();
+          var first = tr.querySelector('select, input');
+          (first.tomselect || first).focus();
+          return;
+        }
+        var rmBtn = e.target.closest('[data-remove]');
+        if (rmBtn) {
+          var row = rmBtn.closest('tr');
+          if (row) row.remove();
+        }
+      });
+
+    })();
+  </script>
+
+  <script defer src="/group-picking.js"></script>
+{% endcall %}

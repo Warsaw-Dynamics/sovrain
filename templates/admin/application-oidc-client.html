@@ -1,0 +1,74 @@
+{% macro application_oidc_client(client, new_secret: Option<&str> = None) %}
+{% let base = "/admin/applications/" ~ client.application_id %}
+{% let confidential = client.client_type == crate::oidc::ClientType::Confidential %}
+<div id="oidc-client-region" class="form">
+  <p class="small text-muted m-0">Hand these to the application so it knows who it is when it talks to us.</p>
+
+  <div class="form">
+    <div class="field">
+      <label class="form-label">Client ID</label>
+      <div class="credential">
+        <span class="credential-value">{{ client.client_id }}</span>
+        <span class="credential-actions">
+          <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ client.client_id }}">Copy</button>
+        </span>
+      </div>
+      <span class="form-text">Opaque and permanent — renaming the application does not change it.</span>
+    </div>
+
+    <div class="field">
+      <label class="form-label">Client secret</label>
+      {% if !confidential %}
+        <div class="credential">
+          <span class="credential-value credential-value-masked">not applicable</span>
+        </div>
+        <span class="form-text">A public client has no secret. It proves itself with PKCE alone.</span>
+      {% else if let Some(new_secret) = new_secret %}
+        <div class="credential">
+          <span class="credential-value">{{ new_secret }}</span>
+          <span class="credential-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ new_secret }}">Copy</button>
+          </span>
+        </div>
+        <div class="alert alert-warning">
+          Copy it into the application now — we keep only a hash, so leaving this page loses it for good.
+          If that happens, generate a new one.
+        </div>
+      {% else if client.secret_hash.is_some() %}
+        <div class="credential">
+          <span class="credential-value credential-value-masked">••••••••••••••••••••••••</span>
+          <span class="credential-actions">
+            <button class="btn btn-ghost btn-sm" type="button"
+                    hx-get="{{ base }}/oidc/secret/confirm" hx-target="#oidc-client-region"
+                    hx-swap="outerHTML">Rotate</button>
+          </span>
+        </div>
+        <span class="form-text">Set. Only a hash is stored, so it cannot be shown again — a lost secret is replaced, not recovered.</span>
+      {% else %}
+        <div class="credential">
+          <span class="credential-value credential-value-masked">not generated yet</span>
+          <span class="credential-actions">
+            <button class="btn btn-ghost btn-sm" type="button"
+                    hx-post="{{ base }}/oidc/secret" hx-target="#oidc-client-region" hx-swap="outerHTML">Generate</button>
+          </span>
+        </div>
+        <span class="form-text">Shown once, at the moment you generate it.</span>
+      {% endif %}
+    </div>
+
+    <div class="field">
+      <label class="form-label" for="oidc-type">Client type</label>
+      <select class="form-select form-select-narrow" id="oidc-type" name="client_type"
+              hx-get="{{ base }}/oidc/type/confirm" hx-trigger="change"
+              hx-target="#oidc-client-region" hx-swap="outerHTML">
+        <option value="CONFIDENTIAL"{% if confidential %} selected{% endif %}>CONFIDENTIAL</option>
+        <option value="PUBLIC"{% if !confidential %} selected{% endif %}>PUBLIC</option>
+      </select>
+      <span class="form-text">
+        CONFIDENTIAL runs on a server and can keep a secret. PUBLIC is a browser or mobile app — PKCE only.
+      </span>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+{{ application_oidc_client(client = client, new_secret = new_secret.as_deref()) }}

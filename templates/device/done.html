@@ -1,0 +1,18 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Device connected", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        {% if approved %}
+          <h1 class="login-title">Access approved</h1>
+        {% else %}
+          <h1 class="login-title">Request denied</h1>
+        {% endif %}
+        <p class="login-subtitle">You can return to your terminal.</p>
+      </div>
+    </header>
+    <div class="footer-links">
+      <a href="/profile/api-access">Manage API access</a>
+    </div>
+  </div>
+{% endcall %}

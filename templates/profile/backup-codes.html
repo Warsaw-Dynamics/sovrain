@@ -1,0 +1,43 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% call layout::layout(
+    title = "Backup codes",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "security", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Backup codes</h1>
+        <p class="profile-shell-subtitle">Use one of these to sign in when your authenticator or key is
+          out of reach. Each works once.</p>
+      </header>
+
+      <section class="card card-body">
+
+        <div class="vstack gap-3">
+          <div class="alert alert-warning">Save them now — this page cannot be reopened, and reloading it
+            issues a new set that replaces these.</div>
+
+          <div class="credential" role="group" aria-label="Your backup codes">
+            <span class="credential-value mfa-secret">
+              {% for code in codes %}
+                {{ code }}<br />
+              {% endfor %}
+            </span>
+            <span class="credential-actions">
+              <button class="btn btn-ghost btn-sm" type="button"
+                      data-copy-url="{{ codes.join(" ") }}">Copy</button>
+              <a class="btn btn-ghost btn-sm" href="{{ download|href }}" download="backup-codes.txt">Download</a>
+            </span>
+          </div>
+
+          <a class="btn btn-primary w-100"
+             href="{{ self.confirm_href()|href }}">I have saved them</a>
+        </div>
+      </section>
+    </div>
+  </main>
+{% endcall %}

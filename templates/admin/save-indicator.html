@@ -1,0 +1,9 @@
+{# Auto-save status pill. Lives inside a [data-save-scope] element; driven by
+     the htmx save script in the detail pages (saving -> saved / error -> idle). #}
+{% macro save_indicator() %}
+<span class="save-state" data-state="idle">
+  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+  <span class="save-state-label" aria-live="polite"></span>
+</span>
+{% endmacro %}
+{{ save_indicator() }}

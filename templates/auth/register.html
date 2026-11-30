@@ -1,0 +1,176 @@
+{% import "authLayout.html" as auth_layout %}
+{% import "partials/help-tip.html" as help_tip %}
+{% import "auth/slug-status.html" as slug_status %}
+{% import "partials/avatar-style-picker.html" as avatar_style_picker %}
+{% call auth_layout::auth_layout(title = "Create organization", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Create a new organization</h1>
+        <p class="login-subtitle">Already have one? <a href="/login">Sign in</a></p>
+      </div>
+    </header>
+
+    {% if let Some(current_user) = page.current_user %}
+      <div class="alert alert-info">
+        You're signed in as {{ current_user.login }}.
+        <a href="/home">Go to home</a>.
+      </div>
+    {% endif %}
+
+    <section class="card card-body">
+      <form class="form" method="post" action="/register" id="register-form"
+            data-pow-challenge="{{ pow.challenge }}" data-pow-memory="{{ pow.memory_mib }}"
+            data-pow-bits="{{ pow.zero_bits }}" data-pow-expires-in="{{ pow.expires_in_millis }}"
+            data-slug-check="/register/slug">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        <input type="hidden" name="powToken" value="{{ pow.token }}" />
+        <input type="hidden" name="powAnswer" value="{{ pow.answer }}" />
+        <input type="hidden" name="timezone" id="register-timezone" />
+        <input type="hidden" name="locale" id="register-locale" />
+
+        {% if let Some(global_error) = errors.global %}
+          <div class="alert alert-danger">{{ global_error }}</div>
+        {% endif %}
+
+        <div class="form-section">
+          <div class="field">
+            <div class="field-head">
+              <label class="form-label" for="organizationName">Organization name</label>
+              {{ help_tip::help_tip(id = "tip-organization-name", label = "About organization name",
+                  text = "Shown on your organization's home page and delegation pages, and next to the codes in authenticator apps. It cannot be changed later.") }}
+            </div>
+            <input class="form-control{% if errors.organization_name.is_some() %} is-invalid{% endif %}" id="organizationName"
+                   name="organizationName" type="text" value="{{ form.organization_name }}"
+                   autocomplete="organization" placeholder="Acme Inc." required />
+            {% if let Some(organization_name_error) = errors.organization_name %}
+              <span class="invalid-feedback d-block">{{ organization_name_error }}</span>
+            {% endif %}
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label class="form-label" for="slug">Organization URL</label>
+              {{ help_tip::help_tip(id = "tip-slug", label = "About organization URL",
+                  text = "Your people sign in here. Lowercase letters, digits and hyphens, at least 2 characters. It cannot be changed later; you can add your own domain.") }}
+              {{ slug_status::slug_status(check = self.no_slug_check()) }}
+            </div>
+            <div class="input-affix{% if errors.slug.is_some() %} is-invalid{% endif %}" id="slug-box">
+              <input class="form-control" id="slug" name="slug" type="text" value="{{ form.slug }}"
+                     autocomplete="off" spellcheck="false" placeholder="acme" required
+                     pattern="[a-zA-Z0-9\-]{2,}" aria-describedby="slug-status{% if errors.slug.is_some() %} slug-error{% endif %}" />
+              <span class="input-affix-suffix">{{ host_suffix }}</span>
+            </div>
+            {% if let Some(slug_error) = errors.slug %}
+              <span class="invalid-feedback d-block" id="slug-error">{{ slug_error }}</span>
+            {% endif %}
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label class="form-label" for="region">Data region</label>
+              {{ help_tip::help_tip(id = "tip-region", label = "About data region",
+                  text = "Where your organization's data is stored. It cannot be moved later.") }}
+            </div>
+            <select class="form-select{% if errors.region.is_some() %} is-invalid{% endif %}" id="region" name="region">
+              {% for region in regions %}
+                <option value="{{ region }}"{% if self.is_selected(region) %} selected{% endif %}>{{ region }}</option>
+              {% endfor %}
+            </select>
+            {% if let Some(region_error) = errors.region %}
+              <span class="invalid-feedback d-block">{{ region_error }}</span>
+            {% endif %}
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <span class="form-label">Default avatar</span>
+              {{ help_tip::help_tip(id = "tip-avatar-style", label = "About the default avatar",
+                  text = "The picture of everyone who has not uploaded a photo. You can change it later in Branding.") }}
+            </div>
+            {{ avatar_style_picker::avatar_style_picker(selected = form.selected_avatar_style()) }}
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h2 class="form-section-title">Your admin account</h2>
+
+          <div class="field">
+            <div class="field-head">
+              <label class="form-label" for="email">Your email <span class="field-optional">(optional)</span></label>
+              {{ help_tip::help_tip(id = "tip-email", label = "About email",
+                  text = "Once verified, lets you reset your password and gets security notices. We send a verification link; the account works without it.") }}
+            </div>
+            <input class="form-control{% if errors.email.is_some() %} is-invalid{% endif %}" id="email" name="email" type="email"
+                   value="{{ form.email }}" autocomplete="email" placeholder="Enter your email address" />
+            {% if let Some(email_error) = errors.email %}
+              <span class="invalid-feedback d-block">{{ email_error }}</span>
+            {% endif %}
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label class="form-label" for="login">Login name</label>
+              {{ help_tip::help_tip(id = "tip-login", label = "About login name",
+                  text = "You sign in with this. 3-32 characters: lowercase letters, digits, dot, underscore, hyphen.") }}
+            </div>
+            <input class="form-control{% if errors.login.is_some() %} is-invalid{% endif %}" id="login" name="login" type="text"
+                   value="{{ form.login }}" autocomplete="username" placeholder="jane" required
+                   minlength="3" maxlength="32" pattern="[A-Za-z0-9._\-]+" />
+            {% if let Some(login_error) = errors.login %}
+              <span class="invalid-feedback d-block">{{ login_error }}</span>
+            {% endif %}
+          </div>
+
+          <div class="field">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-control{% if errors.password.is_some() %} is-invalid{% endif %}" id="password" name="password"
+                   type="password" autocomplete="new-password" placeholder="At least 8 characters" required
+                   minlength="8" />
+            {% if let Some(password_error) = errors.password %}
+              <span class="invalid-feedback d-block">{{ password_error }}</span>
+            {% endif %}
+          </div>
+
+          <div class="field">
+            <label class="form-label" for="confirmPassword">Confirm password</label>
+            <input class="form-control{% if errors.confirm_password.is_some() %} is-invalid{% endif %}" id="confirmPassword"
+                   name="confirmPassword" type="password" autocomplete="new-password" required />
+            {% if let Some(confirm_error) = errors.confirm_password %}
+              <span class="invalid-feedback d-block">{{ confirm_error }}</span>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if let Some(terms_error) = errors.terms %}
+          <span class="invalid-feedback d-block" id="terms-error">{{ terms_error }}</span>
+        {% endif %}
+
+        <button class="btn btn-primary w-100" type="submit">Create organization and start free trial</button>
+      </form>
+      <noscript>
+        <div class="alert alert-danger">Creating an organization needs JavaScript. Enable it and reload the page.</div>
+      </noscript>
+      <dialog class="modal" id="register-wait" aria-labelledby="register-wait-title">
+        <div class="modal-body">
+          <p id="register-wait-title">Please wait, we are preparing your instance…</p>
+          <p class="invalid-feedback d-block" id="register-wait-failure" hidden>Your browser could not prepare the sign-up.
+            Try a current Chrome, Firefox or Safari.</p>
+        </div>
+      </dialog>
+      <script src="/register-pow.js"></script>
+      <script src="/register-form.js"></script>
+      <script src="/help-tip.js"></script>
+      <script>
+        (function () {
+          var tz = document.getElementById('register-timezone');
+          var loc = document.getElementById('register-locale');
+          try {
+            tz.value = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          } catch (e) {}
+          loc.value = navigator.language || '';
+        })();
+      </script>
+    </section>
+  </div>
+{% endcall %}

@@ -1,0 +1,6 @@
+{# A mono value with a copy button right after it. #}
+{% import "partials/icon.html" as icon %}
+{% macro domain_copy(value: str, label: str) %}
+
+<span class="domain-val"><code>{{ value }}</code><button class="btn-icon btn-icon-sm" type="button" data-copy-url="{{ value }}" aria-label="{{ label }}" title="{{ label }}">{{ icon::icon(name = "copy") }}</button></span>
+{% endmacro %}

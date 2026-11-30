@@ -1,0 +1,73 @@
+{% import "authLayout.html" as auth_layout %}
+{% import "auth/fragments/method-label.html" as method_label %}
+{% call auth_layout::auth_layout(title = "Set up two-step sign-in", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Set up two-step sign-in</h1>
+        <p class="login-subtitle">{{ reason }} Choose how you will confirm it is you.</p>
+      </div>
+    </header>
+
+    {% if let Some(error) = error %}
+      <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <section class="card card-body">
+      <ul class="method-list">
+        <li>
+          <form method="post" action="/login/enrol/totp">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            {% if let Some(next) = next %}<input type="hidden" name="next" value="{{ next }}" />{% endif %}
+            {% if let Some(app) = app %}<input type="hidden" name="app" value="{{ app }}" />{% endif %}
+            <button class="method-list__item method-target__button" type="submit">
+              {{ method_label::method_label(method = crate::web::second_factor::SecondFactorMethod::Authenticator, description = "A code from an app on your phone") }}
+            </button>
+          </form>
+        </li>
+        <li>
+          <form method="post" action="/login/enrol/keys">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            {% if let Some(next) = next %}<input type="hidden" name="next" value="{{ next }}" />{% endif %}
+            {% if let Some(app) = app %}<input type="hidden" name="app" value="{{ app }}" />{% endif %}
+            <button class="method-list__item method-target__button" type="submit">
+              {{ method_label::method_label(method = crate::web::second_factor::SecondFactorMethod::Key, key_kind = Some(&crate::mfa::KeyKind::SecurityKey),
+                  description = "A physical key, such as a YubiKey") }}
+            </button>
+          </form>
+        </li>
+        <li>
+          <form method="post" action="/login/enrol/passkeys">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            {% if let Some(next) = next %}<input type="hidden" name="next" value="{{ next }}" />{% endif %}
+            {% if let Some(app) = app %}<input type="hidden" name="app" value="{{ app }}" />{% endif %}
+            <button class="method-list__item method-target__button" type="submit">
+              {{ method_label::method_label(method = crate::web::second_factor::SecondFactorMethod::Key, key_kind = Some(&crate::mfa::KeyKind::Passkey),
+                  description = "This device, your phone or your password manager") }}
+            </button>
+          </form>
+        </li>
+      </ul>
+    </section>
+
+    {% if let Some(skip_until) = skip_until %}
+      <p class="small text-muted m-0">You can skip this until {{ skip_until }}. After that it is required.</p>
+    {% endif %}
+
+    <div class="footer-links">
+      {% if skip_until.is_some() %}
+        <form method="post" action="/login/enrol/skip">
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+          {% if let Some(next) = next %}<input type="hidden" name="next" value="{{ next }}" />{% endif %}
+            {% if let Some(app) = app %}<input type="hidden" name="app" value="{{ app }}" />{% endif %}
+          <button class="muted-link method-target__button" type="submit">Skip for now</button>
+        </form>
+        <span>·</span>
+      {% endif %}
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        <button class="muted-link method-target__button" type="submit">Sign out</button>
+      </form>
+    </div>
+  </div>
+{% endcall %}

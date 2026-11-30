@@ -1,0 +1,20 @@
+{# One policy switch row. Posts the whole form on change and swaps nothing, so the row's save pill
+     stays in the page; the warning (shown while the switch is off) comes back out of band. #}
+{% import "admin/save-indicator.html" as save_indicator %}
+{% macro recovery_switch(policy, key: str, name: str, desc: str, warning: Option<&str> = None, oob: bool = false) %}
+
+<div class="toggle-list-row" data-save-scope>
+  <div class="toggle-list-main">
+    <span class="toggle-list-name">{{ name }} {{ save_indicator::save_indicator() }}</span>
+    <span class="toggle-list-desc">{{ desc }}</span>
+    {% if let Some(warning) = warning %}
+      <span id="recovery-warning-{{ key }}"{% if policy.is_on(key) %} hidden{% endif %}{% if *oob %} hx-swap-oob="true"{% endif %} class="toggle-list-desc text-warning">{{ warning }}</span>
+    {% endif %}
+  </div>
+  <label class="form-check form-switch">
+    <input type="checkbox" name="switch" value="{{ key }}"{% if policy.is_on(key) %} checked{% endif %} aria-label="{{ name }}"{% if warning.is_some() %} aria-describedby="recovery-warning-{{ key }}"{% endif %}
+           hx-post="/admin/account-recovery" hx-trigger="change" hx-include="closest form" hx-swap="none"
+           hx-sync="closest form:queue last" />
+  </label>
+</div>
+{% endmacro %}

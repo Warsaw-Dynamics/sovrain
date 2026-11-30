@@ -1,0 +1,77 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% call layout::layout(
+    title = "Sessions",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  {% if let Some(current_user) = page.current_user %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "session", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Sessions</h1>
+        <p class="profile-shell-subtitle">Devices and locations signed in as {{ current_user.login }}.</p>
+      </header>
+
+      <section class="vstack gap-3">
+        <div class="table-responsive table-card">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Device</th>
+              <th>IP</th>
+              <th>First seen</th>
+              <th>Last active</th>
+              <th class="text-end text-nowrap"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in sessions %}
+              <tr>
+                <td title="{{ s.primary().raw_user_agent }}">
+                  {{ s.primary().device_label }}
+                  {% if s.current %}
+                    <span class="badge">This device</span>
+                  {% endif %}
+                </td>
+                <td>{{ s.primary().ip_address }}</td>
+                <td>{{ s.primary().first_seen }}</td>
+                <td>{{ s.primary().last_active }}</td>
+                <td class="text-end text-nowrap">
+                  <form method="post" action="/profile/session/{{ s.id }}/terminate">
+                    <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+                    {% if s.current %}
+                      <button type="submit" class="btn btn-ghost btn-sm">Sign out</button>
+                    {% else %}
+                      <button type="submit" class="btn btn-secondary btn-sm">Terminate</button>
+                    {% endif %}
+                  </form>
+                </td>
+              </tr>
+              {% if s.has_more() %}
+                {% for pair in s.pairs.iter().skip(1) %}
+                  <tr class="session-row-sub">
+                    <td title="{{ pair.raw_user_agent }}">&#x21b3; {{ pair.device_label }}</td>
+                    <td>{{ pair.ip_address }}</td>
+                    <td>{{ pair.first_seen }}</td>
+                    <td>{{ pair.last_active }}</td>
+                    <td></td>
+                  </tr>
+                {% endfor %}
+              {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+
+        <form class="actions" method="post" action="/profile/session/terminate-others">
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+          <button type="submit" class="btn btn-secondary btn-sm">Terminate all other sessions</button>
+        </form>
+      </section>
+    </div>
+  </main>
+  {% endif %}
+{% endcall %}

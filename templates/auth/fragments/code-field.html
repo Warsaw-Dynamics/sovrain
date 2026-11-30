@@ -1,0 +1,16 @@
+{% macro code_field(method, code_error: Option<&str> = None, input_id = "code") %}
+
+<input type="hidden" name="method" value="{{ method.param() }}" />
+<div class="field">
+  <label class="form-label" for="{{ input_id }}">{{ method.title() }}</label>
+  <input class="form-control form-control-code form-control-spaced" id="{{ input_id }}" name="code" type="text"{% if method.is_authenticator() %}
+         inputmode="numeric"{% endif %}
+         autocomplete="one-time-code" maxlength="16" autofocus required{% if code_error.is_some() %}
+         aria-invalid="true"
+         aria-describedby="{{ input_id }}-error"{% endif %} />
+  {% if let Some(code_error) = code_error %}
+    <span class="invalid-feedback d-block" id="{{ input_id }}-error" role="alert">{{ code_error }}</span>
+  {% endif %}
+</div>
+<button class="btn btn-primary w-100" type="submit">Continue</button>
+{% endmacro %}

@@ -1,0 +1,178 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% import "profile/security-key-column.html" as security_key_column %}
+{% call layout::layout(
+    title = "Security",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  {% if let Some(current_user) = page.current_user %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "security", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Security</h1>
+        <p class="profile-shell-subtitle">A second step at sign-in, for {{ current_user.login }}.</p>
+      </header>
+
+      {% if let Some(error) = error %}
+        <div class="alert alert-danger">{{ error }}</div>
+      {% else if resumed %}
+        <div class="alert alert-info">Signed in again. Start what you were doing over.</div>
+      {% else if admin_reset %}
+        <div class="alert alert-info" role="status">Your administrator reset two-step sign-in. Set it up again.</div>
+      {% else if let Some(added_under) = added_under %}
+        <div class="alert alert-info" role="status">That key says it is a {{ added_under.noun() }}, so it was added under
+          {{ added_under.plural() }}.</div>
+      {% endif %}
+      {% if error.is_none() && keeps_the_last %}
+        <div class="alert alert-info" role="status">Your organization requires two-step sign-in, so your only method cannot be removed. Add another to replace it.</div>
+      {% else if error.is_none() && required %}
+        <div class="alert alert-info" role="status">Your organization requires two-step sign-in.</div>
+      {% endif %}
+
+      <section class="card card-body">
+        <div class="vstack gap-3">
+          <h3 class="card-title">Authenticator apps</h3>
+
+          {% if devices.is_empty() %}
+            <p class="small text-muted m-0">None yet. Add one and we will ask for a code every
+              time you sign in.</p>
+          {% else %}
+            <div class="table-responsive">
+            <table class="table table-compact">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Added</th>
+                  <th>Last used</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for d in devices %}
+                  <tr>
+                    <td>{{ d.name }}</td>
+                    <td>{{ d.added_on }}</td>
+                    <td>{{ d.last_used_on }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            </div>
+          {% endif %}
+
+          {% if can_add %}
+            <form class="form" method="post" action="/profile/security/totp">
+              <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+              <button class="btn btn-primary w-100" type="submit">Add an authenticator</button>
+            </form>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="card card-body">
+        <div class="vstack gap-3">
+          <h3 class="card-title">Passkeys and security keys</h3>
+
+          <div class="key-columns">
+            {{ security_key_column::security_key_column(kind = crate::mfa::KeyKind::SecurityKey, keys = security_keys,
+                empty_text = "None yet. A physical key, such as a YubiKey, you plug in or tap.",
+                add_action = self.add_key_action("/profile/security/keys"), csrf_token = page.csrf_token) }}
+            {{ security_key_column::security_key_column(kind = crate::mfa::KeyKind::Passkey, keys = passkeys,
+                empty_text = "None yet. Windows Hello, Touch ID, your phone or your password manager.",
+                add_action = self.add_key_action("/profile/security/passkeys"), csrf_token = page.csrf_token) }}
+          </div>
+
+          {% if !can_add_key %}
+            <p class="small text-muted m-0">You have as many passkeys and security keys as we allow.</p>
+          {% endif %}
+        </div>
+      </section>
+
+      {% if let Some(backup_codes) = backup_codes %}
+        <section class="card card-body">
+          <div class="vstack gap-3">
+            <h3 class="card-title">Backup codes
+              <span class="badge badge-counter">{{ backup_codes.remaining }}</span></h3>
+
+            {% if backup_codes.none() %}
+              <p class="small text-body-secondary text-warning m-0">None left. Without them a lost authenticator or key
+                locks you out for good.</p>
+            {% else if backup_codes.low() %}
+              <p class="small text-body-secondary text-warning m-0">Few left. Generate a new set before you run out.</p>
+            {% else if !backup_codes.confirmed %}
+              <p class="small text-body-secondary text-warning m-0">You never confirmed these.
+                <a href="/profile/security/backup-codes/confirm">Type one now</a>, or generate a new set
+                if you cannot find them.</p>
+            {% else %}
+              <p class="small text-muted m-0">Each one works once, for when your authenticator or key
+                is out of reach.</p>
+            {% endif %}
+
+            <form class="form" method="post" action="/profile/security/backup-codes">
+              <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+              <button class="btn btn-secondary w-100" type="submit">
+                {% if backup_codes.none() %}Generate a set{% else %}Generate a new set{% endif %}</button>
+            </form>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if !removable.is_empty() %}
+        <section class="danger">
+          <h2 class="danger-title">Remove a second factor</h2>
+          <p class="danger-desc">Keep a spare: an account whose only second factor is gone has no
+            way back in.</p>
+          <form class="form" method="post" action="/profile/security/factors/remove">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            <div class="field">
+              <label class="form-label" for="factor">Second factor</label>
+              <select class="form-select" id="factor" name="factor" required>
+                {% for group in removable %}
+                  <optgroup label="{{ group.label }}">
+                    {% for f in group.options %}
+                      <option value="{{ f.value }}">{{ f.label }}</option>
+                    {% endfor %}
+                  </optgroup>
+                {% endfor %}
+              </select>
+            </div>
+            <button class="btn btn-danger w-100" type="submit">Remove</button>
+          </form>
+        </section>
+      {% endif %}
+
+      <section class="card card-body">
+        <div class="vstack gap-3">
+          <h3 class="card-title">Recent security activity</h3>
+          {% if events.is_empty() %}
+            <p class="small text-muted m-0">Nothing yet.</p>
+          {% else %}
+            <div class="table-responsive">
+            <table class="table table-compact">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>What</th>
+                  <th>From</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for e in events %}
+                  <tr>
+                    <td>{{ e.occurred_on }}</td>
+                    <td>{{ e.what }}</td>
+                    <td>{{ e.source_ip }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </main>
+  {% endif %}
+{% endcall %}

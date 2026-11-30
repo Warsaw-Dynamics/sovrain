@@ -1,0 +1,592 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "partials/icon.html" as icon %}
+{% import "admin/save-indicator.html" as save_indicator %}
+{% import "admin/checkbox-field.html" as checkbox_field %}
+{% import "admin/aliases.html" as aliases %}
+{% import "admin/application-sp-metadata.html" as application_sp_metadata %}
+{% import "admin/application-acs.html" as application_acs %}
+{% import "admin/application-sp-certs.html" as application_sp_certs %}
+{% import "admin/application-idp-metadata.html" as application_idp_metadata %}
+{% import "admin/application-signing-keys.html" as application_signing_keys %}
+{% import "admin/application-attributes.html" as application_attributes %}
+{% import "admin/application-two-step.html" as application_two_step %}
+{% import "admin/application-group-access.html" as application_group_access %}
+{% import "admin/application-activity.html" as application_activity %}
+{% call layout::layout(title = view.app.name ~ " · Applications", csrf_token = page.csrf_token, current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "applications", apps = Some(page.nav.apps), current_app_id = view.app.id, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main admin-main-detail">
+
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/admin/applications">applications</a></li>
+        <li class="breadcrumb-item active">{{ view.app.slug }}</li>
+      </ol>
+
+        {% let app = view.app %}
+        {% let base = "/admin/applications/" ~ app.id %}
+        {% let active = app.is_active() %}
+
+        <header class="page-header">
+          <div class="page-header-top">
+            <span class="app-icon app-icon-lg" aria-hidden="true">{{ view.monogram() }}</span>
+            <div class="page-header-text">
+              <h1 class="page-header-title">
+                {{ app.name }}
+                {% if active %}<span class="badge text-bg-success">active</span>
+                {% else %}<span class="badge text-bg-warning">disabled</span>{% endif %}
+              </h1>
+              <div class="page-header-meta">
+                {% if let Some(saml) = view.saml %}
+                  <span>SAML 2.0</span>
+                  <span class="page-header-sep" aria-hidden="true">&bull;</span>
+                  <code class="code-inline" id="app-entity-id" title="Entity ID">{{ saml.config.entity_id }}</code>
+                {% else %}
+                  <span><strong>SCIM provisioning</strong></span>
+                {% endif %}
+                {% if view.scim_is_verified() %}
+                  <span data-scim-meta>SCIM <strong>&check;</strong></span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="page-header-actions">
+              {% if active %}
+                <form method="post" action="{{ base }}/disable"><input type="hidden" name="csrf" value="{{ page.csrf_token }}" /><button class="btn btn-secondary" type="submit">Disable</button></form>
+              {% else %}
+                <form method="post" action="{{ base }}/enable"><input type="hidden" name="csrf" value="{{ page.csrf_token }}" /><button class="btn btn-secondary" type="submit">Enable</button></form>
+              {% endif %}
+            </div>
+          </div>
+        </header>
+
+        <nav class="app-tabs" aria-label="Application sections">
+          <ul class="nav nav-tabs" data-app-tabs>
+            <li><button class="nav-link" type="button" data-tab="identity" aria-selected="true">App identity</button></li>
+            {% if view.saml.is_some() %}
+              <li data-mode-tab="sso"><button class="nav-link" type="button" data-tab="sp">Service Provider</button></li>
+              <li data-mode-tab="sso"><button class="nav-link" type="button" data-tab="idp">Identity Provider</button></li>
+              <li data-mode-tab="sso"><button class="nav-link" type="button" data-tab="subject">Subject &amp; attributes</button></li>
+              <li data-mode-tab="sso"><button class="nav-link" type="button" data-tab="slo">Sign-out</button></li>
+              <li data-mode-tab="sso"><button class="nav-link" type="button" data-tab="access">Access &amp; diagnostics</button></li>
+            {% endif %}
+            {% if let Some(scim) = view.scim %}
+              <li data-mode-tab="provisioning" hidden><button class="nav-link" type="button" data-tab="prov-conn">Connection {% if scim.conn.verified %}<span data-conn-check>&check;</span>{% endif %}</button></li>
+              <li data-mode-tab="provisioning" hidden><button class="nav-link {% if scim.locked() %}nav-link-locked{% endif %}" type="button" data-tab="prov-options">Options</button></li>
+              <li data-mode-tab="provisioning" hidden><button class="nav-link {% if scim.locked() %}nav-link-locked{% endif %}" type="button" data-tab="prov-mapping">Attribute mapping</button></li>
+              <li data-mode-tab="provisioning" hidden><button class="nav-link {% if scim.locked() %}nav-link-locked{% endif %}" type="button" data-tab="prov-scope">Scope</button></li>
+              <li data-mode-tab="provisioning" hidden><button class="nav-link {% if scim.locked() %}nav-link-locked{% endif %}" type="button" data-tab="prov-activity">Activity {% if scim.attention %}<span data-activity-attention title="Something in Activity needs your attention.">!</span>{% endif %}</button></li>
+            {% endif %}
+            <li><button class="nav-link nav-link-danger" type="button" data-tab="danger">Danger zone</button></li>
+          </ul>
+          {% if let Some(scim) = view.scim %}{% if view.has_both_modes() %}
+            <div class="nav-mode-switch segmented segmented-sm" role="group" aria-label="Mode" data-mode-switch-wrap>
+              <button class="segmented-item" type="button" data-mode-switch="sso" aria-selected="true"><span data-label="SSO">SSO</span></button>
+              <button class="segmented-item" type="button" data-mode-switch="provisioning"><span data-label="Provisioning">Provisioning</span>&nbsp;{% if scim.attention %}<span data-activity-attention title="Something in Provisioning needs your attention.">!</span>{% endif %}</button>
+            </div>
+          {% endif %}{% endif %}
+        </nav>
+
+        {# ===== App identity ===== #}
+        <section class="form-group" data-tab-panel="identity">
+          <section class="card form-card">
+            <div class="card-header"><h3 class="card-title">App identity</h3><span class="section-meta">app.identity</span></div>
+            <div class="card-body">
+              <form class="form">
+                <div class="grid-2">
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="a-name">Application name {{ save_indicator::save_indicator() }}</label>
+                    <input class="form-control" id="a-name" name="name" type="text" value="{{ app.name }}"
+                           hx-post="{{ base }}" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none" />
+                    <span class="form-text">Shown to members on the app launcher.</span>
+                  </div>
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="a-slug">Slug {{ save_indicator::save_indicator() }}</label>
+                    <input class="form-control form-control-code" id="a-slug" name="slug" type="text" value="{{ app.slug }}"
+                           hx-post="{{ base }}" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none" />
+                  </div>
+                </div>
+                <div class="field" data-save-scope>
+                  <label class="form-label" for="a-desc">Description {{ save_indicator::save_indicator() }}</label>
+                  <textarea class="form-control" id="a-desc" name="description"
+                            hx-post="{{ base }}" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none">{% if let Some(description) = app.description %}{{ description }}{% endif %}</textarea>
+                </div>
+                <div class="grid-2">
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="a-type">Application type {{ save_indicator::save_indicator() }}</label>
+                    <select class="form-select" id="a-type" name="type"
+                            hx-post="{{ base }}/type" hx-trigger="change" hx-swap="none"{{ view.type_confirmation()|attr("hx-confirm") }}>
+                      <option value="SAML"{{ view.is_saml()|attr("selected") }}>SAML 2.0 (SSO)</option>
+                      <option value="SCIM"{{ view.is_scim()|attr("selected") }}>Standalone SCIM (provisioning only)</option>
+                    </select>
+                    <span class="form-text">Switching to SAML backfills the SSO configuration and a signing key. Switching to standalone SCIM permanently removes the SSO configuration.</span>
+                  </div>
+                  {% if view.is_saml() %}
+                    <div class="field" data-save-scope>
+                      <span class="form-label">Provisioning {{ save_indicator::save_indicator() }}</span>
+                      <label class="checkbox-row">
+                        <input type="checkbox" name="provisioning"{{ view.scim.is_some()|attr("checked") }}
+                               hx-post="{{ base }}/scim/provisioning" hx-trigger="change" hx-swap="none"{{ view.provisioning_confirmation()|attr("hx-confirm") }} />
+                        <span>SCIM provisioning for this app</span>
+                      </label>
+                      {% if view.scim.is_some() %}
+                        <span class="form-text">Configured on the Provisioning tabs; unchecking removes the whole SCIM setup.</span>
+                      {% else %}
+                        <span class="form-text">Adds the Provisioning tabs; connection setup happens there.</span>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+                </div>
+              </form>
+            </div>
+          </section>
+        </section>
+
+        {% if let Some(saml) = view.saml.as_ref() %}
+        {# ===== Service Provider ===== #}
+        <section class="form-group" data-tab-panel="sp" hidden>
+          <section class="card form-card">
+            <div class="card-header"><h3 class="card-title">Metadata source</h3><span class="section-meta">saml.sp.metadata</span></div>
+            <div class="card-body card-body-row">
+              {{ application_sp_metadata::application_sp_metadata(view = saml) }}
+            </div>
+          </section>
+          <section class="card form-card">
+            <div class="card-header"><h3 class="card-title">Endpoints &amp; identity</h3><span class="section-meta">saml.sp.endpoints</span></div>
+            <div class="card-body">
+              {# /sp saves entity ID, both switches and RelayState together; RelayState sits in the launcher
+                   card below but belongs to this form (form="sp-form"), or a save here would blank it. #}
+              <form class="form" id="sp-form">
+                <div class="field" data-save-scope>
+                  <label class="form-label" for="a-entity">Entity ID {{ save_indicator::save_indicator() }}</label>
+                  <div class="copy-field">
+                    <input class="form-control form-control-code" id="a-entity" name="entity_id" type="text" value="{{ saml.config.entity_id }}"
+                           hx-post="{{ base }}/sp" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none" />
+                    <button class="copy-field-btn" type="button" data-copy-from="#a-entity" aria-label="Copy Entity ID" title="Copy Entity ID">{{ icon::icon(name = "copy") }}</button>
+                  </div>
+                  <span class="form-text">Provided by the service provider.
+                    {{ aliases::aliases(names = "Audience URI|Audience|Identifier|SP Entity ID|Relying Party Identifier") }}
+                  </span>
+                </div>
+                <div class="toggle-group">
+                  {% let label %}Require signed AuthnRequest from the SP{% endlet %}
+                  {{ checkbox_field::checkbox_field(name = "require_signed_authn", checked = saml.config.require_signed_authn_request,
+                      label = label, post = base ~ "/sp",
+                      hint = Some("Verified with one of the trusted SP signing certificates below.")) }}
+                  {% let label %}Allow IdP-initiated SSO{% endlet %}
+                  {{ checkbox_field::checkbox_field(name = "allow_idp_initiated", checked = saml.config.allow_idp_initiated,
+                      label = label, post = base ~ "/sp",
+                      hint = Some("When enabled, this app accepts unsolicited SAML responses (e.g. clicking the app tile). When off, only SP-initiated sign-in is accepted.")) }}
+                </div>
+              </form>
+            </div>
+          </section>
+          <section class="card form-card">
+            <div class="card-header">
+              <div class="card-heading">
+                <h3 class="card-title">App launcher</h3>
+                <p class="card-subtitle">Where the launcher tile sends the user, and what RelayState to attach for IdP-initiated SSO.</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <form class="form">
+                <div class="grid-2">
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="a-launcher-url">App launcher URL {{ save_indicator::save_indicator() }}</label>
+                    <input class="form-control form-control-code" id="a-launcher-url" name="launcher_url" type="url"{{ app.launcher_url|attr("value") }} placeholder="https://app.example.com"
+                           hx-post="{{ base }}/launcher" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none" />
+                    <span class="form-text">For SP-initiated apps this is the SP's sign-on URL &mdash; the SP then issues an <code class="code-inline">AuthnRequest</code> back to Sovrain. Leave empty to make the tile trigger IdP-initiated SSO instead (requires the toggle above).
+                      {{ aliases::aliases(names = "Sign-on URL|Application URL|Start URL|Login URL") }}
+                    </span>
+                  </div>
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="a-relay">Default RelayState {{ save_indicator::save_indicator() }}</label>
+                    <input class="form-control form-control-code" id="a-relay" name="relay_state" type="text"{{ saml.config.default_relay_state|attr("value") }}
+                           placeholder="/path or full URL" form="sp-form"
+                           hx-post="{{ base }}/sp" hx-trigger="input changed delay:600ms" hx-swap="none" />
+                    <span class="form-text">Sent with an IdP-initiated assertion to tell the SP where to land the user. Ignored for SP-initiated sign-in.
+                      {{ aliases::aliases(names = "RelayState|Default landing page|Target URL") }}
+                    </span>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </section>
+          <section class="card form-card">
+            <div class="card-header">
+              <div class="card-heading">
+                <h3 class="card-title">ACS URLs <span class="card-title-note">(Assertion Consumer Service)</span></h3>
+                <p class="card-subtitle">Manual entries persist across metadata refreshes; metadata-sourced entries are replaced on refresh.</p>
+              </div>
+              <span class="section-meta">saml.sp.acs</span>
+            </div>
+            <div class="card-body card-body-flush">
+              {{ application_acs::application_acs(view = saml) }}
+            </div>
+          </section>
+          <section class="card form-card">
+            <div class="card-header">
+              <div class="card-heading">
+                <h3 class="card-title">SP trust certificates</h3>
+                <p class="card-subtitle">Certificates used to verify signed requests from the SP.</p>
+              </div>
+              <span class="section-meta">saml.sp.trust</span>
+            </div>
+            <div class="card-body card-body-flush">
+              {{ application_sp_certs::application_sp_certs(view = saml) }}
+            </div>
+          </section>
+        </section>
+
+        {# ===== Identity Provider ===== #}
+        <section class="form-group" data-tab-panel="idp" hidden>
+          <section class="card form-card">
+            <div class="card-header"><h3 class="card-title">IdP metadata</h3><span class="section-meta">saml.idp.metadata</span></div>
+            <div class="card-body">
+              {{ application_idp_metadata::application_idp_metadata(idp_metadata_url = view.idp_metadata_url, idp_entity_id = view.idp_entity_id, idp_sso_url = view.idp_sso_url) }}
+            </div>
+          </section>
+          {{ application_signing_keys::application_signing_keys(view = saml) }}
+          <section class="card form-card" data-save-scope>
+            <div class="card-header">
+              <div class="card-heading">
+                <h3 class="card-title">What gets signed {{ save_indicator::save_indicator() }}</h3>
+                <p class="card-subtitle">Signature scope. Pick what your service provider expects to verify.</p>
+              </div>
+              <span class="section-meta">saml.signing</span>
+            </div>
+            <div class="card-body">
+              <form class="choice-cards" aria-label="Signature scope">
+                {% for scope in crate::saml::SignScope::ALL %}
+                  <label class="choice-card">
+                    <span class="choice-card-head">
+                      <input type="radio" name="sign_scope" value="{{ scope.as_str() }}"{{ saml.is_sign_scope(scope)|attr("checked") }}
+                             hx-post="{{ base }}/sign-scope" hx-trigger="change" hx-swap="none" />
+                      <span class="choice-card-title">{{ saml.sign_scope_title(scope) }}</span>
+                    </span>
+                    <span class="choice-card-desc">
+                      {{ saml.sign_scope_description(scope) }}
+                    </span>
+                  </label>
+                {% endfor %}
+              </form>
+            </div>
+          </section>
+          <section class="card form-card" data-save-scope>
+            <div class="card-header">
+              <div class="card-heading">
+                <h3 class="card-title">Two-step sign-in signal <span class="card-title-note">(AuthnContextClassRef)</span> {{ save_indicator::save_indicator() }}</h3>
+                <p class="card-subtitle">What the service provider is told when the user signed in with a second factor. Pick what it expects.</p>
+              </div>
+              <span class="section-meta">saml.authn_context</span>
+            </div>
+            <div class="card-body">
+              <form class="choice-cards" aria-label="Two-step sign-in signal">
+                {% for context_class in crate::saml::MfaContextClass::ALL %}
+                  <label class="choice-card">
+                    <span class="choice-card-head">
+                      <input type="radio" name="mfa_context_class" value="{{ context_class.as_str() }}"{{ saml.is_mfa_context_class(context_class)|attr("checked") }}
+                             hx-post="{{ base }}/mfa-context-class" hx-trigger="change" hx-swap="none" />
+                      <span class="choice-card-title">{{ context_class.title() }}</span>
+                    </span>
+                    <span class="choice-card-desc">{{ context_class.description() }}</span>
+                    <span class="choice-card-desc font-monospace">{{ context_class.uri() }}</span>
+                  </label>
+                {% endfor %}
+              </form>
+            </div>
+          </section>
+        </section>
+
+        {# ===== Subject (NameID) and attribute mapping ===== #}
+        <section class="form-group" data-tab-panel="subject" hidden>
+          <section class="card form-card">
+            <div class="card-header">
+              <div class="card-heading">
+                <h3 class="card-title">Subject (NameID)</h3>
+                <p class="card-subtitle">The identifier the service provider uses to recognize each user.</p>
+              </div>
+              <span class="section-meta">saml.nameid</span>
+            </div>
+            <div class="card-body">
+              <form class="form">
+                <div class="grid-2">
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="nameid-src">Source attribute {{ save_indicator::save_indicator() }}</label>
+                    <select class="form-select" id="nameid-src" name="nameid_source"
+                            hx-post="{{ base }}/subject" hx-trigger="change" hx-include="closest form" hx-swap="none">
+                      {% for a in saml.source_attributes.iter() %}
+                        <option value="{{ a }}"{{ saml.is_nameid_source(a)|attr("selected") }}>{{ a }}</option>
+                      {% endfor %}
+                    </select>
+                    <span class="form-text">Which Sovrain user field becomes the NameID.</span>
+                  </div>
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="nameid-fmt">Format {{ save_indicator::save_indicator() }}</label>
+                    <select class="form-select form-control-code" id="nameid-fmt" name="nameid_format"
+                            hx-post="{{ base }}/subject" hx-trigger="change" hx-include="closest form" hx-swap="none">
+                      {% for f in crate::saml::NAMEID_FORMATS %}
+                        <option value="{{ f.1 }}"{{ saml.is_nameid_format(f.1)|attr("selected") }}>{{ f.1 }}</option>
+                      {% endfor %}
+                    </select>
+                    <span class="form-text">Tells the SP how to interpret the NameID (e.g. emailAddress, persistent, transient).</span>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </section>
+          <section class="card form-card">
+            <div class="card-header">
+              <div class="card-heading">
+                <h3 class="card-title">Attribute mapping</h3>
+                <p class="card-subtitle">Maps Sovrain user attributes to the attribute names the service provider expects in the assertion.</p>
+              </div>
+              <span class="section-meta">saml.attributes</span>
+            </div>
+            <div class="card-body card-body-flush">
+              {{ application_attributes::application_attributes(view = saml) }}
+            </div>
+          </section>
+        </section>
+
+        {# ===== Sign-out (SLO) ===== #}
+        <section class="form-group" data-tab-panel="slo" hidden>
+          <section class="card form-card">
+            <div class="card-header"><h3 class="card-title">Single Logout</h3><span class="section-meta">saml.slo</span></div>
+            <div class="card-body">
+              <form class="form" data-enable-scope>
+                <p class="small text-muted m-0">Ends user sessions in both this app and Sovrain together. When disabled, signing out of Sovrain does not end the user's session in the SP.</p>
+                <div data-enable-toggle>
+                  {% let label %}Enable Single Logout for this application{% endlet %}
+                  {{ checkbox_field::checkbox_field(name = "slo_enabled", checked = saml.config.slo_enabled,
+                      label = label, post = base ~ "/slo") }}
+                </div>
+                {# URL and binding stay editable while SLO is off: turning SLO on requires a URL. #}
+                <div class="grid-2">
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="slo-url">SP SLO URL {{ save_indicator::save_indicator() }}</label>
+                    <input class="form-control form-control-code" id="slo-url" name="slo_sp_url" type="url"{{ saml.config.slo_sp_url|attr("value") }}
+                           hx-post="{{ base }}/slo" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none" />
+                    <span class="form-text">Provided by the service provider.
+                      {{ aliases::aliases(names = "SingleLogoutService URL|Logout URL|SP Logout URL|LogoutResponseLocation") }}
+                    </span>
+                  </div>
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="slo-binding">Binding {{ save_indicator::save_indicator() }}</label>
+                    <select class="form-select" id="slo-binding" name="slo_sp_binding"
+                            hx-post="{{ base }}/slo" hx-trigger="change" hx-include="closest form" hx-swap="none">
+                      {% for b in crate::saml::SloBinding::ALL %}
+                        <option value="{{ b.as_str() }}"{{ saml.is_slo_binding(b)|attr("selected") }}>{{ b.as_str() }}</option>
+                      {% endfor %}
+                    </select>
+                    <span class="form-text">Most SPs accept both. Use POST if the LogoutRequest payload is large.</span>
+                  </div>
+                </div>
+                <div class="vstack gap-3" data-enabled-only>
+                  <div>
+                    <strong>Signing</strong>
+                    <p class="small text-muted m-0 mt-1">Uses the active signing key from <strong>Signing keys</strong> in the Identity Provider tab.</p>
+                  </div>
+                  <div class="grid-2">
+                    <div class="slo-checks">
+                      <div class="slo-checks-title">Outgoing from the IdP</div>
+                      {% let label %}Sign LogoutRequest{% endlet %}
+                      {{ checkbox_field::checkbox_field(name = "sign_logout_request", checked = saml.config.slo_sign_logout_request,
+                          label = label, post = base ~ "/slo") }}
+                      {% let label %}Sign LogoutResponse{% endlet %}
+                      {{ checkbox_field::checkbox_field(name = "sign_logout_response", checked = saml.config.slo_sign_logout_response,
+                          label = label, post = base ~ "/slo") }}
+                    </div>
+                    <div class="slo-checks">
+                      <div class="slo-checks-title">Incoming from SP</div>
+                      {% let label %}Require signed LogoutRequest{% endlet %}
+                      {{ checkbox_field::checkbox_field(name = "require_signed_logout_request", checked = saml.config.slo_require_signed_logout_request,
+                          label = label, post = base ~ "/slo") }}
+                      {% let label %}Require signed LogoutResponse{% endlet %}
+                      {{ checkbox_field::checkbox_field(name = "require_signed_logout_response", checked = saml.config.slo_require_signed_logout_response,
+                          label = label, post = base ~ "/slo") }}
+                      <p class="small text-muted m-0">Verified with the SP signing certificate from <strong>SP trust certificates</strong> in the Service Provider tab.</p>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </section>
+        </section>
+
+        {# ===== Access & diagnostics ===== #}
+        <section class="form-group" data-tab-panel="access" hidden>
+          <section class="card form-card">
+            <div class="card-header"><h3 class="card-title">Encryption</h3><span class="section-meta">saml.encryption</span></div>
+            <div class="card-body">
+              <form class="form">
+                {% let label %}<strong>Enable assertion encryption for this application</strong>{% endlet %}
+                {{ checkbox_field::checkbox_field(name = "encryption_enabled", checked = saml.config.encryption_enabled,
+                    label = label, post = base ~ "/encryption") }}
+                <div class="grid-2">
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="enc-scope">What to encrypt {{ save_indicator::save_indicator() }}</label>
+                    <select class="form-select" id="enc-scope" name="encryption_scope" hx-post="{{ base }}/encryption" hx-trigger="change" hx-include="closest form" hx-swap="none">
+                      {% for s in crate::saml::EncryptionScope::ALL %}
+                        <option value="{{ s.as_str() }}"{{ saml.is_encryption_scope(s)|attr("selected") }}>{{ s.as_str() }}</option>
+                      {% endfor %}
+                    </select>
+                    <span class="form-text">ASSERTION (whole assertion) is universally supported. NAMEID / ATTRIBUTES use EncryptedID / EncryptedAttribute, which many SPs do not accept — check your SP's support first.</span>
+                  </div>
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="enc-kt">Key transport {{ save_indicator::save_indicator() }}</label>
+                    <select class="form-select" id="enc-kt" name="key_transport" hx-post="{{ base }}/encryption" hx-trigger="change" hx-include="closest form" hx-swap="none">
+                      {% for k in crate::saml::KeyTransport::ALL %}
+                        <option value="{{ k.name() }}"{{ saml.is_key_transport(k)|attr("selected") }}>{{ k.label() }}</option>
+                      {% endfor %}
+                    </select>
+                    <span class="form-text">Wraps the one-time data key under the SP's certificate.</span>
+                  </div>
+                </div>
+                <div class="field" data-save-scope>
+                  <label class="form-label" for="enc-data">Data encryption {{ save_indicator::save_indicator() }}</label>
+                  <select class="form-select" id="enc-data" name="data_algorithm" hx-post="{{ base }}/encryption" hx-trigger="change" hx-include="closest form" hx-swap="none">
+                    {% for d in crate::saml::DataEncryption::ALL %}
+                      <option value="{{ d.name() }}"{{ saml.is_data_algorithm(d)|attr("selected") }}>{{ d.label() }}</option>
+                    {% endfor %}
+                  </select>
+                  <span class="form-text">Encrypts the assertion bytes. Prefer authenticated GCM over CBC.</span>
+                </div>
+              </form>
+            </div>
+          </section>
+          {{ application_two_step::application_two_step(app = app) }}
+          <section class="card form-card">
+            <div class="card-header"><h3 class="card-title">Group access</h3><span class="section-meta">saml.app_groups</span></div>
+            <div class="card-body">
+              {{ application_group_access::application_group_access(application_id = app.id, rows = saml.group_access,
+                  assignable_groups = saml.assignable_groups) }}
+            </div>
+          </section>
+          <section class="card form-card">
+            <div class="card-header"><h3 class="card-title">Test SSO &amp; recent activity</h3><span class="section-meta">saml.test</span></div>
+            <div class="card-body">
+              {{ application_activity::application_activity(application_id = app.id, events = saml.events) }}
+            </div>
+          </section>
+        </section>
+        {% endif %}
+
+        {# the provisioning panels are rendered by the SCIM area, which escapes what it prints #}
+        {{ view.scim_panels|safe }}
+
+        {# ===== Danger zone ===== #}
+        <section class="danger" data-tab-panel="danger" hidden>
+          <h2 class="danger-title">Danger zone</h2>
+          <div class="danger-row">
+            <div><strong>Delete application</strong><div class="danger-desc">Permanently remove this application's configuration and group access from this organization.</div></div>
+            <form method="post" action="{{ base }}/delete"><input type="hidden" name="csrf" value="{{ page.csrf_token }}" /><button class="btn btn-danger btn-sm" type="submit">Delete application</button></form>
+          </div>
+        </section>
+
+        {% if view.scim.is_some() %}
+          <script defer src="/scim-scope.js"></script>
+        {% endif %}
+        <script>
+          (function () {
+            var panels = document.querySelectorAll('[data-tab-panel]');
+            var ids = Array.prototype.map.call(panels, function (p) { return p.getAttribute('data-tab-panel'); });
+            var PARENT = {};
+            var FIRST_CHILD = {};
+            document.querySelectorAll('[data-app-tabs] li[data-mode-tab]').forEach(function (li) {
+              var mode = li.getAttribute('data-mode-tab');
+              var tab = li.querySelector('[data-tab]').getAttribute('data-tab');
+              PARENT[tab] = mode;
+              if (!FIRST_CHILD[mode]) FIRST_CHILD[mode] = tab;
+            });
+            var appMode = Object.keys(FIRST_CHILD)[0] || null;
+            function currentTabFromHash() {
+              var raw = (location.hash || '').replace(/^#/, '');
+              if (FIRST_CHILD[raw]) return FIRST_CHILD[raw];
+              return ids.indexOf(raw) >= 0 ? raw : 'identity';
+            }
+            function applyMode() {
+              document.querySelectorAll('[data-app-tabs] li[data-mode-tab]').forEach(function (li) {
+                li.hidden = li.getAttribute('data-mode-tab') !== appMode;
+              });
+              document.querySelectorAll('[data-mode-switch]').forEach(function (btn) {
+                btn.setAttribute('aria-selected', String(btn.getAttribute('data-mode-switch') === appMode));
+              });
+              document.querySelectorAll('[data-app-subnav] [data-tab]').forEach(function (a) {
+                var id = a.getAttribute('data-tab');
+                if (FIRST_CHILD[id]) {
+                  var chevron = a.querySelector('[data-chevron]');
+                  if (chevron) chevron.textContent = id === appMode ? '▾' : '▸';
+                } else if (PARENT[id]) {
+                  a.parentElement.hidden = PARENT[id] !== appMode;
+                }
+              });
+            }
+            function activate(name) {
+              if (PARENT[name]) appMode = PARENT[name];
+              applyMode();
+              panels.forEach(function (p) {
+                p.hidden = p.getAttribute('data-tab-panel') !== name;
+              });
+              document.querySelectorAll('[data-app-tabs] [data-tab]').forEach(function (t) {
+                t.setAttribute('aria-selected', String(t.dataset.tab === name));
+              });
+              document.querySelectorAll('[data-app-subnav] [data-tab]').forEach(function (a) {
+                if (a.dataset.tab === name) { a.setAttribute('aria-current', 'page'); }
+                else { a.removeAttribute('aria-current'); }
+              });
+            }
+            document.querySelectorAll('[data-app-tabs] [data-tab]').forEach(function (t) {
+              t.addEventListener('click', function () { location.hash = t.dataset.tab; });
+            });
+            document.querySelectorAll('[data-mode-switch]').forEach(function (btn) {
+              btn.addEventListener('click', function () {
+                location.hash = FIRST_CHILD[btn.getAttribute('data-mode-switch')];
+              });
+            });
+            window.addEventListener('hashchange', function () { activate(currentTabFromHash()); });
+            activate(currentTabFromHash());
+          })();
+        </script>
+        <script>
+          (function () {
+            function region(el) { return el.closest ? el.closest('#sp-metadata-region') : null; }
+            function toggle(r, show) {
+              var collapsed = r.querySelector('[data-import-collapsed]');
+              var form = r.querySelector('[data-import-form]');
+              if (collapsed) collapsed.hidden = show;
+              if (form) form.hidden = !show;
+            }
+            document.addEventListener('click', function (e) {
+              var r = region(e.target); if (!r) return;
+              if (e.target.closest('[data-open-import]')) toggle(r, true);
+              if (e.target.closest('[data-close-import]')) toggle(r, false);
+            });
+            document.addEventListener('change', function (e) {
+              var r = region(e.target); if (!r) return;
+              if (!e.target.matches('[data-source-radio]')) return;
+              var value = e.target.value.toLowerCase();
+              ['url', 'file', 'xml'].forEach(function (key) {
+                var panel = r.querySelector('[data-import-' + key + ']');
+                if (panel) panel.hidden = key !== value;
+              });
+            });
+            function mark(r) { r.setAttribute('data-synced', ''); }
+            function set(id, value) {
+              var el = document.getElementById(id);
+              if (el && value != null) el.value = value;
+            }
+            document.addEventListener('htmx:after:swap', function () {
+              var r = document.getElementById('sp-metadata-region');
+              if (!r || r.hasAttribute('data-synced')) return;
+              mark(r);
+              set('a-entity', r.dataset.entityId);
+              set('slo-url', r.dataset.sloUrl);
+              set('slo-binding', r.dataset.sloBinding);
+            });
+            var initial = document.getElementById('sp-metadata-region');
+            if (initial) mark(initial);
+          })();
+        </script>
+    </main>
+  </div>
+{% endcall %}

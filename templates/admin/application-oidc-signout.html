@@ -1,0 +1,109 @@
+{% import "admin/add-panel.html" as add_panel %}
+{% import "admin/aliases.html" as aliases %}
+{% import "admin/save-indicator.html" as save_indicator %}
+{% macro application_oidc_signout(application_id, client, post_logout_uris) %}
+{% let base = "/admin/applications/" ~ application_id %}
+{% let enabled = client.logout_enabled %}
+<div id="oidc-signout-region" class="form" data-enable-scope>
+
+  {# Must stay a real form: outside one htmx sends the checkbox unconditionally, so it could never be
+       turned off. #}
+  <form class="form">
+    {# A toggle row like checkbox-field.jte, but swapping the region: the hint and the add panel follow the state. #}
+    <div class="field toggle-row" data-enable-toggle>
+      <label class="toggle-row-text" for="toggle-logout_enabled">
+        <span class="toggle-row-title">Enable sign-out for this application</span>
+        {# The same text either way: a sentence appearing on toggle would push the card down. #}
+        <span class="toggle-row-hint">
+          Both directions: the application is told when a session ends, and may ask us to end one.
+          Off, it is never notified and a sign-out it asks for is treated as anonymous.
+        </span>
+      </label>
+      <input class="form-switch-input" type="checkbox" role="switch" id="toggle-logout_enabled" name="logout_enabled"{{ enabled|attr("checked") }}
+             hx-post="{{ base }}/oidc/logout-enabled" hx-trigger="change"
+             hx-target="#oidc-signout-region" hx-swap="outerHTML" />
+    </div>
+
+    {# Off, the addresses are kept but dimmed and inert (styles.css); switched back on they apply again. #}
+    <div class="form" data-enabled-only>
+      <div class="field" data-save-scope>
+        <label class="form-label" for="a-backchannel">
+          Back-channel logout URI
+          {{ save_indicator::save_indicator() }}
+        </label>
+        {# hx-swap="none": swapping would replace the input being typed into and take the caret. #}
+        <input class="form-control form-control-code" id="a-backchannel" name="backchannel_uri" type="url"{{ client.backchannel_logout_uri|attr("value") }} placeholder="https://app.example.com/logout/backchannel"
+               hx-post="{{ base }}/oidc/backchannel" hx-trigger="input changed delay:600ms"
+               hx-swap="none" />
+        <span class="form-text">
+          <strong>We</strong> call this, server to server, when a session ends. Empty means the
+          application is not told.
+          {{ aliases::aliases(names = "Back-channel logout URL|Backchannel logout URI|Admin URL") }}
+        </span>
+      </div>
+
+      <div class="field" data-save-scope>
+        <label class="form-label" for="a-frontchannel">
+          Front-channel logout URI
+          {{ save_indicator::save_indicator() }}
+        </label>
+        <input class="form-control form-control-code" id="a-frontchannel" name="frontchannel_uri" type="url"{{ client.frontchannel_logout_uri|attr("value") }} placeholder="https://app.example.com/logout/frontchannel"
+               hx-post="{{ base }}/oidc/frontchannel" hx-trigger="input changed delay:600ms"
+               hx-swap="none" />
+        <span class="form-text">
+          The <strong>browser</strong> loads this in a hidden frame, with
+          <code class="code-inline">iss</code> and <code class="code-inline">sid</code>. Reliable only
+          when the application shares a domain with us — set a back-channel address too where you can.
+        </span>
+      </div>
+    </div>
+  </form>
+
+  <div class="sub-block" data-enabled-only>
+    <strong>Post-logout redirect URIs</strong>
+    <p class="small text-muted m-0 mt-1">
+      Where the application may send the browser afterwards. Matched exactly — an unlisted address is
+      refused, not ignored.
+    </p>
+    <div class="table-responsive">
+    <table class="map-table">
+      <thead>
+        <tr>
+          <th>URI</th>
+          <th class="row-actions">&nbsp;</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if post_logout_uris.is_empty() %}
+          <tr><td colspan="2"><span class="small text-muted">None yet — after signing out the user lands on this organization's home page.</span></td></tr>
+        {% endif %}
+        {% for r in post_logout_uris.iter() %}
+          <tr>
+            <td><code class="code-inline">{{ r.uri }}</code></td>
+            <td class="row-actions">
+              <button class="btn btn-ghost btn-sm" type="button"
+                      hx-post="{{ base }}/oidc/post-logout/{{ r.id }}/remove"
+                      hx-target="#oidc-signout-region"
+                      hx-swap="outerHTML">&times;</button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {# Kept in place while sign-out is off, so the card header does not change height; inactive. #}
+    {% let fields %}
+          <input class="form-control form-control-code" type="text" name="uri"
+                 placeholder="https://app.example.com/signed-out" style="width:28rem" />
+    {% endlet %}
+    {{ add_panel::add_panel(
+        label = "Add post-logout redirect URI",
+        form_id = "add-post-logout-form",
+        post = base ~ "/oidc/post-logout",
+        target = "#oidc-signout-region",
+        disabled = !enabled,
+        fields = fields) }}
+  </div>
+</div>
+{% endmacro %}
+{{ application_oidc_signout(application_id = application_id, client = client, post_logout_uris = post_logout_uris) }}

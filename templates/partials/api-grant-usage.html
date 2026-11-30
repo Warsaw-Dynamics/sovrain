@@ -1,0 +1,28 @@
+
+<div class="api-usage">
+  <p class="api-usage-scopes">
+    {% for scope in usage.scopes %}
+      <code class="code-inline {% if scope.used %}scope-used{% else %}scope-unused{% endif %}">{{ scope.value }}</code>
+    {% endfor %}
+  </p>
+  {% if usage.calls.is_empty() %}
+    <p class="small text-muted">No calls in the last 24 hours.</p>
+  {% else %}
+    <div class="table-responsive">
+    <table class="table table-tight">
+      <thead><tr><th>Time</th><th>Call</th><th>Scope</th><th>Status</th><th>From</th></tr></thead>
+      <tbody>
+        {% for call in usage.calls %}
+          <tr>
+            <td><time datetime="{{ call.at }}" data-time="rel">{{ call.at }}</time></td>
+            <td><code>{{ call.method }} {{ call.path_template }}</code></td>
+            <td>{{ call.scope.value() }}</td>
+            <td>{{ call.status }}</td>
+            <td>{{ call.ip }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endif %}
+</div>

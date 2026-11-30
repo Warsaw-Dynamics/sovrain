@@ -1,0 +1,30 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/branding-region.html" as branding_region %}
+{% import "partials/avatar-style-picker.html" as avatar_style_picker %}
+{% call layout::layout(title = "Branding", current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "branding", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Branding</h1>
+          <p class="panel-lede">How your organization's pages, browser tabs and emails look.</p>
+        </div>
+      </div>
+      {{ branding_region::branding_region(view = view, csrf_token = page.csrf_token) }}
+      <section class="card form-card">
+        <div class="card-header">
+          <h2 class="card-title">Default avatar</h2>
+          <span class="section-meta">for people without a photo</span>
+        </div>
+        <form class="card-body vstack gap-3" method="post" action="/admin/branding/avatar-style">
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+          {{ avatar_style_picker::avatar_style_picker(selected = avatar_style) }}
+          <div><button class="btn btn-primary" type="submit">Save avatar style</button></div>
+        </form>
+      </section>
+    </main>
+  </div>
+  <script defer src="/branding.js"></script>
+{% endcall %}

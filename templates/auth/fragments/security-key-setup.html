@@ -1,0 +1,24 @@
+{% macro security_key_setup(kind, action, options, expires_in_millis, fields, cancel) %}
+
+<section class="card card-body">
+  <form class="form" method="post" action="{{ action }}" autocomplete="off">
+    {{ fields|safe }}
+    <input type="hidden" name="kind" value="{{ kind.name() }}" />
+    <div class="field">
+      <label class="form-label" for="key-name">Name</label>
+      <input class="form-control" id="key-name" name="name" type="text" maxlength="60"
+             placeholder="{{ kind.default_name() }}" />
+    </div>
+    <div class="vstack gap-3" data-webauthn-box="create" data-webauthn-expires-in="{{ expires_in_millis }}">
+      <input type="hidden" name="credential" value="" data-webauthn-credential />
+      <p class="small text-body-secondary m-0" role="status" data-webauthn-status></p>
+      <div class="actions actions-reverse">
+        <button class="btn btn-primary" type="button" data-webauthn-start data-webauthn-kind="{{ kind.param() }}"
+                data-webauthn-options="{{ options }}">{% if kind.is_passkey() %}Create passkey{% else %}Use security key{% endif %}</button>
+        {{ cancel|safe }}
+      </div>
+    </div>
+  </form>
+  <script src="/webauthn.js" defer></script>
+</section>
+{% endmacro %}

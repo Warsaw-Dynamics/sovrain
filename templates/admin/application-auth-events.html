@@ -1,0 +1,45 @@
+{% macro application_auth_events(events) %}
+<div class="table-responsive">
+<table class="signin-table" style="margin-top: var(--space-2)">
+  <thead>
+    <tr>
+      <th>When</th>
+      <th>Type</th>
+      <th>User</th>
+      <th>Result</th>
+      <th>Source IP</th>
+      <th>Detail</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% if events.is_empty() %}
+      <tr><td colspan="6"><span class="small text-muted">Nothing yet.</span></td></tr>
+    {% endif %}
+    {% for evt in events.iter() %}
+      <tr>
+        <td class="font-monospace"><time datetime="{{ evt.occurred_at }}">{{ evt.occurred_at }}</time></td>
+        <td>{{ evt.event_type }}</td>
+        <td>
+          {{ evt.subject }}
+          {% if evt.delegated %}
+            <span class="dlg-sub">as <strong>{{ evt.user_name }}</strong> by <strong>{{ evt.acting_name }}</strong></span>
+          {% endif %}
+        </td>
+        <td>
+          <span class="badge {{ evt.badge() }}">
+            {{ evt.result }}
+          </span>
+        </td>
+        <td class="font-monospace">{{ evt.source_ip }}</td>
+        <td class="small text-muted cell-detail">
+          {{ evt.problem }}
+          {% if evt.has_fix() %}
+            <div class="cell-detail-fix"><strong>Fix:</strong> {{ evt.fix }}</div>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}

@@ -1,0 +1,28 @@
+{% macro delegations_revoke_all_region(revocable: i64, off: bool) %}
+
+{# Only while the mode is off: what was shared stays stored, and this ends it all. #}
+<div id="dlg-revoke-all"
+     hx-get="/admin/delegations?region=revoke-all" hx-swap="outerHTML"
+     hx-trigger="delegations-changed from:body">
+  {% if *off && *revocable > 0 %}
+    <div class="dlg-bar dlg-bar-spaced">
+      <p class="small text-muted m-0">{{ revocable }} {% if *revocable == 1 %}delegation is still stored and does{% else %}delegations are still stored and do{% endif %} not work while delegation is off.</p>
+      <div class="dlg-card-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-ask>Revoke all</button>
+        <span class="dlg-confirm" hidden data-confirm>
+          Revoke all {{ revocable }}?
+          <button class="btn btn-danger btn-sm btn-busy" type="button"
+                  hx-post="/admin/delegations/revoke-all" hx-swap="none" hx-disable="this"
+                  data-error="Could not revoke. Try again.">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            <span data-busy-idle>Yes</span>
+            <span data-busy-label>Revoking&hellip;</span>
+          </button>
+          <button class="btn btn-ghost btn-sm" type="button" data-cancel>No</button>
+        </span>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endmacro %}
+{{ delegations_revoke_all_region(revocable = revocable, off = off) }}

@@ -1,0 +1,47 @@
+{% macro user_reset_link(card, csrf_token, reset_link: Option<&str> = None, reset_mail: Option<&crate::domain::users::MailStatus> = None, two_step_scope: bool = false) %}
+
+<section class="card form-card" id="password-reset">
+  <div class="card-header">
+    <h2 class="card-title">Password reset</h2>
+    <span class="section-meta">user_tokens</span>
+  </div>
+  <div class="card-body">
+    {% if let Some(status) = reset_mail %}
+      {% if status.is_sent() %}
+        <div class="alert alert-success" role="status">Reset link sent to {{ card.masked_email.as_deref().unwrap_or_default() }}.{% if *two_step_scope %} It also resets two-step sign-in.{% endif %} The previous administrator link no longer works.</div>
+      {% else %}
+        <div class="alert alert-danger" role="alert">The reset link was not delivered. The previous administrator link no longer works. Use Generate link and hand it over instead.</div>
+      {% endif %}
+    {% endif %}
+    {% if let Some(unavailable) = card.unavailable %}
+      <p class="small text-muted m-0">{{ unavailable }}</p>
+    {% else %}
+    <form class="vstack gap-3" method="post" action="/admin/users/{{ card.user_id }}/reset-link">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+      {% if card.offers_two_step %}
+        <label class="checkbox-row">
+          <input type="checkbox" name="scope" value="PASSWORD_AND_TWO_STEP" />
+          <span>Also reset two-step sign-in. Removes every authenticator, passkey, security key and backup code; the user sets one up again.</span>
+        </label>
+      {% endif %}
+      <div class="invite-row">
+        <span class="invite-row-hint">The user chooses the new password; you never see it. A new link replaces the old one.</span>
+        <button class="btn btn-primary btn-sm" type="submit">Generate link</button>
+        {% if let Some(masked) = card.masked_email %}
+          <button class="btn btn-ghost btn-sm" type="submit"
+                  formaction="/admin/users/{{ card.user_id }}/reset-link/send">Email it to {{ masked }}</button>
+        {% endif %}
+      </div>
+    </form>
+    {% endif %}
+    {% if let Some(reset_link) = reset_link %}
+      <div class="invite-link">
+        <input class="form-control form-control-code" type="text" readonly value="{{ reset_link }}" aria-label="Reset link" id="reset-link" />
+        <button class="btn btn-ghost btn-sm" type="button"
+                onclick="navigator.clipboard.writeText(document.getElementById('reset-link').value)">Copy</button>
+      </div>
+      <p class="form-text">Shown once. Expires in 24 hours.{% if *two_step_scope %} It also resets two-step sign-in.{% endif %}</p>
+    {% endif %}
+  </div>
+</section>
+{% endmacro %}

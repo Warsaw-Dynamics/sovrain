@@ -1,0 +1,14 @@
+{% macro banner(bar, csrf_token) %}
+<div class="trial-bar{% if bar.urgent %} trial-bar-ending{% endif %}" role="status">
+  <span>{{ bar.text }}</span>
+  {% if !bar.link_href.is_empty() %}<a href="{{ bar.link_href }}">{{ bar.link_text }}</a>{% endif %}
+  {% if bar.closes == crate::web::banner::Closes::Forever && !csrf_token.is_empty() %}
+  <form class="trial-bar-form" method="post" action="/admin/license/trial-notice/close">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+    <button class="trial-bar-close" type="submit" aria-label="Close">&times;</button>
+  </form>
+  {% else %}
+  <button class="trial-bar-close" type="button" data-banner-close aria-label="Close">&times;</button>
+  {% endif %}
+</div>
+{% endmacro %}

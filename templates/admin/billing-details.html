@@ -1,0 +1,48 @@
+<form class="card-body vstack billing-form" method="post" action="/admin/license/billing">
+  <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+  <fieldset class="field">
+    <legend class="form-label">Payment method</legend>
+    <div class="seat-choice payment-choice">
+      <label><input type="radio" name="paymentMethod" value="card" required{% if cloud.form.payment_method == "card" %} checked{% endif %} /><strong>Card</strong><small>no card details yet</small></label>
+      <label><input type="radio" name="paymentMethod" value="transfer" required{% if cloud.form.payment_method == "transfer" %} checked{% endif %} /><strong>Bank transfer</strong><small>against an invoice</small></label>
+    </div>
+    {% if let Some(message) = cloud.errors.payment_method %}<span class="invalid-feedback d-block" id="paymentMethod-error">{{ message }}</span>{% endif %}
+  </fieldset>
+  <label class="field">
+    <span class="form-label">Legal name</span>
+    <input class="form-control" name="legalName" type="text" required maxlength="200" value="{{ cloud.form.legal_name }}" autocomplete="organization" />
+    {% if let Some(message) = cloud.errors.legal_name %}<span class="invalid-feedback d-block" id="legalName-error">{{ message }}</span>{% endif %}
+  </label>
+  <label class="field">
+    <span class="form-label">Tax id (optional)</span>
+    <input class="form-control" name="taxId" type="text" maxlength="40" value="{{ cloud.form.tax_id }}" autocomplete="off" />
+    <span class="form-text">The national number without its country prefix: 1234567890, not PL1234567890.</span>
+    {% if let Some(message) = cloud.errors.tax_id %}<span class="invalid-feedback d-block" id="taxId-error">{{ message }}</span>{% endif %}
+  </label>
+  <label class="field">
+    <span class="form-label">Address</span>
+    <textarea class="form-control" name="address" required maxlength="520" rows="4" autocomplete="street-address">{{ cloud.form.address }}</textarea>
+    <span class="form-text">Everything above the country, as it should print on the invoice: street, then postal code and city.</span>
+    {% if let Some(message) = cloud.errors.address %}<span class="invalid-feedback d-block" id="address-error">{{ message }}</span>{% endif %}
+  </label>
+  <label class="field">
+    <span class="form-label">Country</span>
+    <select class="form-select{% if cloud.errors.country.is_some() %} is-invalid{% endif %}" name="country" required data-native>
+      <option value=""{% if cloud.form.country.is_empty() %} selected{% endif %}>Choose the country</option>
+      {% for option in cloud.countries %}<option value="{{ option.code }}"{% if option.selected %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+    </select>
+    {% if let Some(message) = cloud.errors.country %}<span class="invalid-feedback d-block" id="country-error">{{ message }}</span>{% endif %}
+  </label>
+  <label class="field">
+    <span class="form-label">Billing email</span>
+    <input class="form-control" name="billingEmail" type="email" required maxlength="254" value="{{ cloud.form.billing_email }}" autocomplete="email" />
+    <span class="form-text">Where invoices and the notices about them will be sent.</span>
+    {% if let Some(message) = cloud.errors.billing_email %}<span class="invalid-feedback d-block" id="billingEmail-error">{{ message }}</span>{% endif %}
+  </label>
+  <label class="field">
+    <span class="form-label">Purchase order (optional)</span>
+    <input class="form-control" name="purchaseOrder" type="text" maxlength="64" value="{{ cloud.form.purchase_order }}" autocomplete="off" />
+    {% if let Some(message) = cloud.errors.purchase_order %}<span class="invalid-feedback d-block" id="purchaseOrder-error">{{ message }}</span>{% endif %}
+  </label>
+  <div><button class="btn btn-primary btn-sm" type="submit">Save billing details</button></div>
+</form>

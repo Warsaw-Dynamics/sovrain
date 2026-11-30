@@ -1,0 +1,28 @@
+{% import "authLayout.html" as auth_layout %}
+{% import "auth/fragments/second-factor-card.html" as second_factor_card %}
+{% call auth_layout::auth_layout(title = "Two-step sign-in", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">One more step</h1>
+        <p class="login-subtitle">{{ screen.instruction() }}</p>
+      </div>
+    </header>
+
+    {% let fields %}
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+          {% if let Some(next) = next %}
+            <input type="hidden" name="next" value="{{ next }}" />
+          {% endif %}
+    {% endlet %}
+    {{ second_factor_card::second_factor_card(screen = screen, links = links,
+        action = "/login/verify", form_id = Some("second-factor-form"), fields = fields,
+        code_error = code_error.as_deref(), key_error = key_error.as_deref()) }}
+
+    <div class="footer-links">
+      <a href="{{ self.back_href()|href }}">Back to sign in</a>
+      <span>·</span>
+      <a href="{{ self.lost_href()|href }}">Lost access to two-step sign-in?</a>
+    </div>
+  </div>
+{% endcall %}

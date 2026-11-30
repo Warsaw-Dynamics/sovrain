@@ -1,0 +1,77 @@
+{% import "partials/table/data-table.html" as data_table %}
+{% import "partials/table/th-sort.html" as th_sort %}
+{% import "partials/table/sort-link.html" as sort_link %}
+{% macro delegations_list_region(panel, query) %}
+
+{# Refreshes itself whenever the page changes a delegation. The filters live in the form above; the sort and
+     the page are this region's own, so the refresh asks for exactly the view that is on screen. #}
+<div id="dlg-list-region"
+     hx-get="/admin/delegations" hx-include="#dlg-list-form" hx-swap="outerHTML"
+     hx-vals="{&quot;sort&quot;:&quot;{{ query.sort.key() }}&quot;,&quot;dir&quot;:&quot;{{ query.sort.dir().as_param() }}&quot;,&quot;page&quot;:&quot;{{ panel.paging.num() }}&quot;}"
+     hx-trigger="delegations-changed from:body">
+  {# The filter form sits outside this region and the sort is this region's own: the form includes it. #}
+  <span id="dlg-list-sort" hidden>
+    <input type="hidden" name="sort" value="{{ query.sort.key() }}" />
+    <input type="hidden" name="dir" value="{{ query.sort.dir().as_param() }}" />
+  </span>
+  {% let head %}
+        {{ th_sort::th_sort(sort = query.sort, key = "owner", label = "Owner", url = "/admin/delegations", region_id = "dlg-list-region", form_selector = Some("#dlg-list-form")) }}
+        {{ th_sort::th_sort(sort = query.sort, key = "delegate", label = "Delegate", url = "/admin/delegations", region_id = "dlg-list-region", form_selector = Some("#dlg-list-form")) }}
+        {{ th_sort::th_sort(sort = query.sort, key = "app", label = "Application", url = "/admin/delegations", region_id = "dlg-list-region", form_selector = Some("#dlg-list-form")) }}
+        <th{% if query.sort.is_active("until") %}{{ query.sort.aria_sort_for("until")|attr("aria-sort") }}{% else %}{{ query.sort.aria_sort_for("from")|attr("aria-sort") }}{% endif %}>
+          {{ sort_link::sort_link(sort = query.sort, key = "from", label = "From", url = "/admin/delegations", region_id = "dlg-list-region", form_selector = Some("#dlg-list-form")) }}
+          /
+          {{ sort_link::sort_link(sort = query.sort, key = "until", label = "Until", url = "/admin/delegations", region_id = "dlg-list-region", form_selector = Some("#dlg-list-form")) }}
+        </th>
+        {{ th_sort::th_sort(sort = query.sort, key = "status", label = "Status", url = "/admin/delegations", region_id = "dlg-list-region", form_selector = Some("#dlg-list-form")) }}
+        <th>Created by</th><th class="dlg-actions"></th>{% endlet %}
+  {% let body %}
+        {% if panel.rows.is_empty() %}
+          <tr><td colspan="7" class="table-empty">{% if panel.is_filtered() || query.is_filtered() %}No delegations match.{% else %}No delegations yet.{% endif %}</td></tr>
+        {% else %}
+          {% for r in panel.rows.iter() %}
+            <tr>
+              <td>
+                <span class="dlg-who" title="{{ r.owner_name }}, {{ r.owner_email }}">
+                  <span class="avatar avatar-sm">{{ r.owner_initials }}</span>
+                  <span>{{ r.owner_name }}<span class="dlg-sub">{{ r.owner_email }}</span></span>
+                </span>
+              </td>
+              <td>
+                <span class="dlg-who" title="{{ r.delegate_name }}, {{ r.delegate_email }}">
+                  <span class="avatar avatar-sm">{{ r.delegate_initials }}</span>
+                  <span>{{ r.delegate_name }}<span class="dlg-sub">{{ r.delegate_email }}</span></span>
+                </span>
+              </td>
+              <td>{{ r.application }}{% if !r.reason.is_empty() %}<span class="dlg-sub dlg-reason" title="{{ r.reason }}">Reason: {{ r.reason }}</span>{% endif %}</td>
+              <td class="font-monospace"><time data-time="profile" datetime="{{ r.from_iso }}">{{ r.from_text }}</time><span class="dlg-sub"><time data-time="profile" datetime="{{ r.until_iso }}">{{ r.until_text }}</time></span></td>
+              <td><span class="badge {{ r.badge_class }}">{{ r.state_label }}</span></td>
+              <td class="dlg-by" title="{{ r.created_by }}">{{ r.created_by }}</td>
+              <td class="dlg-actions">
+                {% if r.revocable %}
+                  <button class="btn btn-ghost btn-sm" type="button" data-ask>Revoke</button>
+                  <span class="dlg-confirm" hidden data-confirm>
+                    Revoke?
+                    <button class="btn btn-danger btn-sm btn-busy" type="button"
+                            hx-post="/admin/delegations/{{ r.id }}/revoke" hx-swap="none" hx-disable="this"
+                            data-error="Could not revoke. Try again.">
+                      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                      <span data-busy-idle>Yes</span>
+                      <span data-busy-label>Revoking&hellip;</span>
+                    </button>
+                    <button class="btn btn-ghost btn-sm" type="button" data-cancel>No</button>
+                  </span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        {% endif %}
+  {% endlet %}
+  {{ data_table::data_table(
+      sort = Some(query.sort), paging = Some(panel.paging),
+      region_id = Some("dlg-list-region"), url = Some("/admin/delegations"), form_selector = Some("#dlg-list-form"),
+      table_class = "table-dlg", empty_count_text = "",
+      head = head, body = body) }}
+</div>
+{% endmacro %}
+{{ delegations_list_region(panel = panel, query = query) }}

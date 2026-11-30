@@ -1,0 +1,50 @@
+{% import "admin/add-panel.html" as add_panel %}
+{% import "admin/aliases.html" as aliases %}
+{% macro application_oidc_redirects(application_id, redirect_uris) %}
+{% let base = "/admin/applications/" ~ application_id %}
+<div id="oidc-redirect-region">
+  <p class="small text-muted m-0">
+    Where the authorization code is allowed to land. Matched exactly — no wildcards, no prefixes.
+  </p>
+  <span class="form-text" style="display:block; margin-bottom: var(--space-3)">
+    {{ aliases::aliases(names = "Redirect URI|Callback URL|Reply URL|Authorized redirect URI") }}
+  </span>
+  <div class="table-responsive">
+  <table class="map-table">
+    <thead>
+      <tr>
+        <th>URI</th>
+        <th class="row-actions">&nbsp;</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if redirect_uris.is_empty() %}
+        <tr><td colspan="2"><span class="small text-muted">None yet — sign-in will be refused until one is added.</span></td></tr>
+      {% endif %}
+      {% for r in redirect_uris.iter() %}
+        <tr>
+          <td><code class="code-inline">{{ r.uri }}</code></td>
+          <td class="row-actions">
+            <button class="btn btn-ghost btn-sm" type="button"
+                    hx-post="{{ base }}/oidc/redirects/{{ r.id }}/remove"
+                    hx-target="#oidc-redirect-region"
+                    hx-swap="outerHTML">&times;</button>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% let fields %}
+        <input class="form-control form-control-code" type="text" name="uri"
+               placeholder="https://app.example.com/callback" style="width:28rem" />
+  {% endlet %}
+  {{ add_panel::add_panel(
+      label = "Add redirect URI",
+      form_id = "add-redirect-form",
+      post = base ~ "/oidc/redirects",
+      target = "#oidc-redirect-region",
+      fields = fields) }}
+</div>
+{% endmacro %}
+{{ application_oidc_redirects(application_id = application_id, redirect_uris = redirect_uris) }}

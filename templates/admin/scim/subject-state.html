@@ -1,0 +1,51 @@
+{# Our own records only, so it opens with no SP round trip; "Look up a user" is the live
+     read. Only this fragment is swapped — the <dialog> around it is permanent. #}
+{% macro subject_state(state) %}
+<div class="modal-header">
+  <h3 class="modal-title">Provisioning state &mdash; {{ state.subject }}</h3>
+  <button class="btn-close" type="button" aria-label="Close"
+          onclick="this.closest('dialog').close()">&times;</button>
+</div>
+<div class="modal-body">
+  <p class="small text-muted m-0">What the SP currently knows about this account, according to the last acknowledged sync.</p>
+  <div class="table-responsive">
+  <table class="signin-table" style="margin-top: var(--space-3)">
+    <tbody>
+      <tr>
+        <td>Status</td>
+        <td><span class="badge {{ state.status.badge_class() }}">{{ state.status.label() }}</span></td>
+      </tr>
+      <tr>
+        <td>External ID</td>
+        <td class="font-monospace">{% if let Some(external_id) = state.external_id %}{{ external_id }}{% else %}—{% endif %}</td>
+      </tr>
+      <tr><td>Matched by</td><td>{{ state.matched_by }}</td></tr>
+      <tr><td>In scope via</td><td>{{ state.in_scope_via }}</td></tr>
+      <tr>
+        <td>Last operation</td>
+        <td class="font-monospace">
+          {% if let Some(last) = state.last_operation %}
+            {{ last.operation }} &middot;
+            <time datetime="{{ last.at }}">{{ last.at }}</time>
+            &middot; {{ last.state }}
+          {% else %}
+            —
+          {% endif %}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <div style="margin-top: var(--space-3)">
+    <strong class="small text-body-secondary">Attributes at the SP</strong>
+    <pre class="font-monospace cert-pem">{% for a in state.attributes.iter() %}{{ a.path }}: {% if a.is_empty() %}—{% else %}{{ a.value() }}{% endif %}{% if let Some(source) = a.source %}   (from {{ source }}){% endif %}
+{% endfor %}</pre>
+  </div>
+</div>
+<div class="modal-footer">
+  <button class="btn btn-ghost btn-sm" type="button"
+          onclick="this.closest('dialog').close()">Close</button>
+</div>
+<script>document.getElementById('scim-subject-lookup-modal').showModal();</script>
+{% endmacro %}
+{{ subject_state(state = state) }}

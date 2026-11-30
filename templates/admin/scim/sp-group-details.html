@@ -1,0 +1,56 @@
+{% macro sp_group_details(details) %}
+<div class="modal-header">
+  <h3 class="modal-title">SP group &mdash; {{ details.name_sent }}</h3>
+  <button class="btn-close" type="button" aria-label="Close" onclick="this.closest('dialog').close()">&times;</button>
+</div>
+<div class="modal-body">
+  <div class="table-responsive">
+  <table class="signin-table">
+    <tbody>
+      <tr>
+        <td>Origin</td>
+        <td>{% if details.linked %}Linked: an existing SP group the IdP only manages members of{% else %}Created by the IdP: the IdP owns its name and deletes it when unused{% endif %}</td>
+      </tr>
+      <tr><td>SP id</td><td class="font-monospace">{{ details.external_id }}</td></tr>
+      <tr><td>Name we sent</td><td>{{ details.name_sent }}</td></tr>
+      <tr>
+        <td>Name in the SP</td>
+        <td>
+          {% if let Some(seen) = details.sp_name_seen %}
+            {{ seen }} <span class="text-muted small">as of <time datetime="{{ details.seen_at }}" data-time="rel">{{ details.seen_at }}</time></span>
+            {% if details.renamed %}{% if let Some(since) = details.renamed_since %}
+              <div class="small text-muted">Renamed in the SP since <time datetime="{{ since }}" data-time="rel">{{ since }}</time>. The IdP never renames it back; this notice hides after {{ details.notice_days }} days.</div>
+            {% endif %}{% endif %}
+          {% else %}
+            <span class="text-muted">not listed yet</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% if let Some(missing_since) = details.missing_since %}
+        <tr><td>Missing</td><td>Not listed by the SP since <time datetime="{{ missing_since }}" data-time="rel">{{ missing_since }}</time>. {% if details.linked %}Nothing is sent for it; pick another group or stop using it.{% else %}If the next listing misses it too, the IdP creates it again.{% endif %}</td></tr>
+      {% endif %}
+      <tr><td>Fed by</td><td>{% if details.sources.is_empty() %}no group{% else %}{{ details.sources.join(", ") }}{% endif %}</td></tr>
+      <tr><td>Members in scope</td><td class="font-monospace">{{ details.member_count }}</td></tr>
+      <tr><td>Last push</td><td>{% if details.awaits_first_push %}nothing sent yet{% else %}members pushed at least once{% endif %}</td></tr>
+    </tbody>
+  </table>
+  </div>
+  {% if details.renamed || details.missing_since.is_some() %}
+    <p class="small text-muted" style="margin-top: var(--space-2)">The actions below change the row in the table; nothing is sent until you save and apply.</p>
+  {% endif %}
+</div>
+<div class="modal-footer">
+  {% if details.renamed %}
+    <button class="btn btn-ghost btn-sm" type="button" data-sp-accept="{{ details.id }}"
+            data-sp-external-id="{{ details.external_id }}" data-sp-seen="{{ details.seen_name() }}"
+            title="{% if details.linked %}The SP's name stands; this only clears the notice.{% else %}Keep the SP's current name as the one we ask for.{% endif %}">{% if details.linked %}Dismiss the rename notice{% else %}Accept the SP's name{% endif %}</button>
+  {% endif %}
+  {% if details.missing_since.is_some() %}
+    <button class="btn btn-ghost btn-sm" type="button" data-sp-detach data-sp-external-id="{{ details.external_id }}"
+            title="Leave this group behind; the row falls back to the IdP name.">Stop using this group</button>
+  {% endif %}
+  <button class="btn btn-primary btn-sm" type="button" onclick="this.closest('dialog').close()">Close</button>
+</div>
+<script>document.getElementById('scim-impact-modal').showModal();</script>
+{% endmacro %}
+{{ sp_group_details(details = details) }}

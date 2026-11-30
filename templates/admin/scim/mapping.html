@@ -1,0 +1,141 @@
+{% import "admin/scim/locked-note.html" as locked_note %}
+{% macro mapping(view) %}
+<div id="scim-mapping-region">
+  {% if view.locked %}
+    {{ locked_note::locked_note() }}
+  {% endif %}
+  <fieldset class="scim-gate"{{ view.locked|attr("disabled") }}>
+    <section class="card form-card">
+      <div class="card-header"><h3 class="card-title">Attribute mapping</h3><span class="section-meta">scim.mappings</span></div>
+      <div class="card-body">
+        <p class="small text-muted m-0">Maps user attributes onto the SP's SCIM <code class="code-inline">User</code> resource. <code class="code-inline">active</code> and group membership are driven by the options and scope on this page &mdash; they are not mapped here. Edits are batched: a mapping change re-sends every user in scope, so nothing is saved until you review the impact and apply.</p>
+        <form id="scim-mapping-form" onsubmit="return false">
+          <div class="grid-2">
+            <div class="field">
+              <label class="form-label" for="scim-username-src">userName source</label>
+              <select class="form-select" id="scim-username-src" name="username_source">
+                {% for s in crate::web::admin::scim_views::USERNAME_SOURCES %}
+                  <option value="{{ s.0 }}"{{ (view.username_source == s.0)|attr("selected") }}>{{ s.1 }}</option>
+                {% endfor %}
+              </select>
+              <span class="form-text">Used only for the initial match or create. Afterwards Sovrain addresses the account by the SP's external ID, so an email change renames the account instead of creating a duplicate.</span>
+            </div>
+          </div>
+          <div class="table-responsive">
+          <table class="map-table" style="margin-top: var(--space-3)">
+            <thead>
+              <tr>
+                <th>User attribute</th>
+                <th class="map-arrow">&nbsp;</th>
+                <th>SCIM attribute</th>
+                <th class="row-actions">&nbsp;</th>
+              </tr>
+            </thead>
+            {# The two selects are index-aligned parallel inputs, so a row must always contribute
+                 both or neither — removing a row takes the whole <tr> with both of them. #}
+            <tbody data-mapping-body>
+              {% for m in view.mappings.iter() %}
+                <tr>
+                  <td>
+                    <select class="form-select js-searchable" name="mapping_source" style="width: auto"
+                            data-placeholder="Search user attribute…">
+                      {% for a in view.idp_attributes.iter() %}
+                        <option value="{{ a }}"{{ (*a == m.idp_attribute)|attr("selected") }}>{{ a }}</option>
+                      {% endfor %}
+                      {% if !view.idp_attributes.contains(m.idp_attribute) %}
+                        <option value="{{ m.idp_attribute }}" selected="true">{{ m.idp_attribute }}</option>
+                      {% endif %}
+                    </select>
+                  </td>
+                  <td class="map-arrow">&rarr;</td>
+                  <td>
+                    <select class="form-select font-monospace js-searchable" name="scim_path" data-create
+                            data-placeholder="Search service provider attribute" style="width: auto">
+                      {% for p in view.scim_paths.iter() %}
+                        <option value="{{ p }}"{{ (*p == m.scim_path)|attr("selected") }}>{{ p }}</option>
+                      {% endfor %}
+                      {% if !view.scim_paths.contains(m.scim_path) %}
+                        <option value="{{ m.scim_path }}" selected="true">{{ m.scim_path }}</option>
+                      {% endif %}
+                    </select>
+                  </td>
+                  <td class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-mapping-remove aria-label="Remove this mapping" title="Remove this mapping">&times;</button></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          </div>
+          <div class="actions" style="margin-top: var(--space-2)">
+            <button class="btn btn-ghost btn-sm" type="button" data-mapping-add>+ Add mapping</button>
+          </div>
+          {# data-create lets a path the SP's /Schemas never listed still be typed in.
+               font-monospace, not form-control-code: TomSelect copies the class onto its wrapper, and
+               form-control-code's letter-spacing would bleed into the whole dropdown. #}
+          <template data-mapping-tpl>
+            <tr>
+              <td>
+                <select class="form-select js-searchable" name="mapping_source" style="width: auto"
+                        data-placeholder="Search user attribute…">
+                  <option value=""></option>
+                  {% for a in view.idp_attributes.iter() %}
+                    <option value="{{ a }}">{{ a }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td class="map-arrow">&rarr;</td>
+              <td>
+                <select class="form-select font-monospace js-searchable" name="scim_path" data-create
+                        data-placeholder="Search service provider attribute" style="width: auto">
+                  <option value=""></option>
+                  {% for p in view.scim_paths.iter() %}
+                    <option value="{{ p }}">{{ p }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-mapping-remove aria-label="Remove this mapping" title="Remove this mapping">&times;</button></td>
+            </tr>
+          </template>
+        </form>
+        <div class="cluster" style="margin-top: var(--space-3)">
+          <button class="btn btn-primary btn-sm" type="button"
+                  hx-post="{{ view.base }}/mapping/preview" hx-include="#scim-mapping-form"
+                  hx-target="#scim-mapping-impact-modal" hx-swap="innerHTML">Save changes&hellip;</button>
+          <span class="small text-muted">Shows the impact first; nothing is sent to the SP until you apply.</span>
+        </div>
+        <p class="small text-muted mt-1">
+          {% if view.scim_paths.is_empty() %}
+            SCIM attribute suggestions appear once a connection test caches the SP's <code class="code-inline">/Schemas</code>.
+          {% else %}
+            Suggestions come from the SP's <code class="code-inline">/Schemas</code> ({{ view.scim_paths.len() }} writable attributes cached; read-only ones are left out because the SP would refuse every write to them).
+          {% endif %}
+        </p>
+        {% if !view.missing_required.is_empty() %}
+          <div class="alert alert-warning">
+            <strong>The SP requires attributes nothing maps yet: {{ view.missing_required.join(", ") }}.</strong>
+            <div class="small text-body-secondary mt-1">Creates will be refused until each of them has a mapping.</div>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  </fieldset>
+  <script>
+    (function () {
+      var region = document.getElementById('scim-mapping-region');
+      if (!region) return;
+      region.addEventListener('click', function (e) {
+        if (e.target.closest('[data-mapping-add]')) {
+          var tpl = region.querySelector('[data-mapping-tpl]');
+          var body = region.querySelector('[data-mapping-body]');
+          if (tpl && body) {
+            body.appendChild(tpl.content.cloneNode(true));
+            window.initSearchableSelects();
+          }
+        }
+        var remove = e.target.closest('[data-mapping-remove]');
+        if (remove) remove.closest('tr').remove();
+      });
+    })();
+  </script>
+</div>
+{% endmacro %}
+{{ mapping(view = view) }}

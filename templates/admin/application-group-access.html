@@ -1,0 +1,54 @@
+{% import "admin/add-panel.html" as add_panel %}
+{% macro application_group_access(application_id, rows, assignable_groups) %}
+{% let base = "/admin/applications/" ~ application_id %}
+<div id="group-access-region">
+  <p class="small text-muted m-0">Only members of these groups can sign in to this application. Role mappings are sent to the application as its <code class="code-inline">role</code> claim or attribute.</p>
+  <div class="table-responsive">
+  <table class="group-table" style="margin-top: var(--space-3)">
+    <thead>
+      <tr>
+        <th>Group</th>
+        <th>Members</th>
+        <th>Role</th>
+        <th class="row-actions">&nbsp;</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows.iter() %}
+        <tr>
+          <td><a class="table-row-link" href="/admin/groups/{{ row.group_id }}">{{ row.group_name }}</a></td>
+          <td><span class="font-monospace text-body-tertiary">{{ row.member_count }}</span></td>
+          <td>
+            <input class="form-control form-control-code" type="text" name="role"{{ row.role|attr("value") }}
+                   hx-post="{{ base }}/groups/{{ row.id }}/role"
+                   hx-trigger="input changed delay:600ms"
+                   hx-swap="none" />
+          </td>
+          <td class="row-actions">
+            <button class="btn btn-ghost btn-sm" type="button"
+                    hx-post="{{ base }}/groups/{{ row.id }}/remove"
+                    hx-target="#group-access-region"
+                    hx-swap="outerHTML">&times;</button>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% let fields %}
+        <select class="form-select" name="group_id" style="width:auto">
+          {% for g in assignable_groups.iter() %}
+            <option value="{{ g.id }}">{{ g.name }}</option>
+          {% endfor %}
+        </select>
+        <input class="form-control form-control-code" type="text" name="role" placeholder="role" style="width:auto" />
+  {% endlet %}
+  {{ add_panel::add_panel(
+      label = "Add group",
+      form_id = "add-group-form",
+      post = base ~ "/groups",
+      target = "#group-access-region",
+      fields = fields) }}
+</div>
+{% endmacro %}
+{{ application_group_access(application_id = application_id, rows = rows, assignable_groups = assignable_groups) }}

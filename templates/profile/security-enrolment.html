@@ -1,0 +1,32 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% import "auth/fragments/authenticator-setup.html" as authenticator_setup %}
+{% call layout::layout(
+    title = "Add authenticator",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "security", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Add an authenticator</h1>
+        <p class="profile-shell-subtitle">Scan the code, then type what your authenticator shows.</p>
+      </header>
+
+      {% let fields %}
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+      {% endlet %}
+      {% let actions %}
+            <div class="actions actions-reverse">
+              <button class="btn btn-primary" type="submit">Turn it on</button>
+              <a class="btn btn-ghost" href="/profile/security">Cancel</a>
+            </div>
+      {% endlet %}
+      {{ authenticator_setup::authenticator_setup(action = "/profile/security/totp/confirm", device_id = device_id,
+          qr_svg = qr_svg, grouped_secret = grouped_secret, fields = fields, actions = actions) }}
+
+    </div>
+  </main>
+{% endcall %}

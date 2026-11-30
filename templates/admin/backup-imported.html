@@ -1,0 +1,19 @@
+{% import "layout.html" as layout %}
+{% call layout::layout(title = "Backup imported", csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  <main class="vstack gap-3" style="max-width: 40rem; margin: var(--space-8) auto">
+    <div class="alert alert-success">The backup is imported.</div>
+    <p>Everyone was signed out. Sign in with an account from the backup: <a href="/login">sign in</a>.</p>
+    <div class="table-responsive">
+    <table class="signin-table">
+      <tbody>
+        <tr><td>Users</td><td class="font-monospace">{{ imported.users }}</td></tr>
+        <tr><td>Groups</td><td class="font-monospace">{{ imported.groups }}</td></tr>
+        <tr><td>Applications</td><td class="font-monospace">{{ imported.applications }}</td></tr>
+        <tr><td>Signing keys</td><td class="font-monospace">{{ imported.signing_keys }}</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="small text-muted">Not imported: sessions, consents and refresh tokens, sign-in history, and SCIM sync
+      state — each SCIM connection runs a full resync and should be re-tested.</p>
+  </main>
+{% endcall %}

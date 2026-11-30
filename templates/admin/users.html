@@ -1,0 +1,51 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/users-region.html" as users_region %}
+{% call layout::layout(title = "Users", current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "users", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Users</h1>
+          <p class="panel-lede">{{ counts.total }} total &middot; {{ counts.active }} active &middot; {{ counts.invited }} invited &middot; {{ counts.suspended }} suspended.</p>
+        </div>
+        <div class="cluster">
+          <a class="btn btn-ghost btn-sm" href="/admin/users.csv"
+             onclick="this.href='/admin/users.csv'+window.location.search">Export CSV</a>
+          {% if pending_email_invites > 0 %}
+            <form method="post" action="/admin/users/resend-invites"
+                  onsubmit="return confirm('Resend the invite to the {{ pending_email_invites }} invited users with an email? Once a mail is accepted, its earlier link stops working.')">
+              <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+              <button class="btn btn-ghost btn-sm" type="submit">Resend pending invites ({{ pending_email_invites }})</button>
+            </form>
+          {% endif %}
+          <a class="btn btn-primary btn-sm" href="/admin/users/invite">Invite users</a>
+        </div>
+      </div>
+
+      {% if let Some(notice) = notice %}
+        <div class="alert {{ notice.alert_class }}" role="status">{{ notice.text }}</div>
+      {% endif %}
+
+      <form id="users-form" method="get" action="/admin/users"
+            hx-get="/admin/users" hx-target="#users-region" hx-swap="outerHTML"
+            hx-push-url="true" hx-trigger="input changed delay:300ms, change">
+        <div class="toolbar">
+          <div class="toolbar-search field">
+            <input class="form-control" type="search" name="q" placeholder="Search by name or email"
+                   value="{{ filter_q }}" aria-label="Search users" />
+          </div>
+          <div class="segmented" role="group" aria-label="Filter by status">
+            <label class="segmented-item"><input type="radio" name="status" value=""{% if filter_status.is_empty() %} checked{% endif %} /><span data-label="All">All</span></label>
+            <label class="segmented-item"><input type="radio" name="status" value="active"{% if filter_status == "active" %} checked{% endif %} /><span data-label="Active">Active</span></label>
+            <label class="segmented-item"><input type="radio" name="status" value="invited"{% if filter_status == "invited" %} checked{% endif %} /><span data-label="Invited">Invited</span></label>
+            <label class="segmented-item"><input type="radio" name="status" value="suspended"{% if filter_status == "suspended" %} checked{% endif %} /><span data-label="Suspended">Suspended</span></label>
+          </div>
+        </div>
+
+        {{ users_region::users_region(rows = rows, sort = sort, paging = paging) }}
+      </form>
+    </main>
+  </div>
+{% endcall %}

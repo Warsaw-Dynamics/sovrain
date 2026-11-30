@@ -1,0 +1,80 @@
+<div id="invite-panel" class="vstack gap-3">
+  <header class="page-header">
+    <div class="page-header-top">
+      <span class="avatar avatar-lg">&check;</span>
+      <div class="page-header-text">
+        <h1 class="page-header-title">Invitations processed</h1>
+        <div class="page-header-meta">
+          <span>{{ results.emailed }} emailed &middot; {{ results.created }} created with link &middot; {{ results.failed }} failed &middot; {{ results.skipped }} skipped</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  {% if let Some(joined) = joined %}
+    {% if joined.problem.is_empty() %}
+      <div class="alert alert-success" role="status">{{ joined.count }} {% if joined.count == 1 %}person{% else %}people{% endif %} added to <a href="/admin/groups/{{ joined.group.id }}">{{ joined.group.name }}</a>.</div>
+    {% else %}
+      <div class="alert alert-warning" role="status">Nobody was added to {{ joined.group.name }}: {{ joined.problem }}</div>
+    {% endif %}
+  {% endif %}
+
+  {% if results.has_links() %}
+    <div class="alert alert-warning">One-time links for login users are shown only on this screen. Copy them before you leave.</div>
+  {% endif %}
+
+  <section class="card form-card">
+    <div class="card-header">
+      <h2 class="card-title">Results</h2>
+      <span class="section-meta">one row per entry</span>
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr><th>Entry</th><th>Name</th><th>Type</th><th>Result</th><th class="text-end text-nowrap">&nbsp;</th></tr>
+        </thead>
+        <tbody>
+          {% for row in results.rows.iter() %}
+            <tr>
+              <td class="font-monospace">{{ row.value }}</td>
+              <td>{{ row.name }}</td>
+              <td><span class="chip">{{ row.kind }}</span></td>
+              <td>
+                <span class="badge {{ row.badge_class }}">{{ row.label }}</span>
+                {% if row.has_reason() %}
+                  <div class="small text-muted">{{ row.reason }}</div>
+                {% endif %}
+              </td>
+              <td class="text-end text-nowrap">
+                <span class="cluster cluster-tight" style="justify-content:flex-end; flex-wrap:nowrap">
+                  {% if row.has_link() %}
+                    <input class="form-control form-control-code" type="text" readonly value="{{ row.link }}" style="width:18rem"
+                           aria-label="Invitation link for {{ row.value }}" />
+                    <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ row.link }}">Copy</button>
+                  {% endif %}
+                  {% if row.has_user() %}
+                    <a class="btn btn-ghost btn-sm" href="{{ row.user_href|href }}">Open</a>
+                  {% endif %}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="save-bar">
+    <span class="save-bar-message">Invited users appear as <em>invited</em> until they accept.</span>
+    <div class="save-bar-actions">
+      {% if results.has_links() %}
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ results.all_links }}">Copy all links</button>
+      {% endif %}
+      <a class="btn btn-ghost btn-sm" href="/admin/users">Back to users</a>
+      <button class="btn btn-primary btn-sm" type="button"
+              hx-get="/admin/users/invite{% if let Some(joined) = joined %}?group={{ joined.group.id }}{% endif %}" hx-target="#invite-panel" hx-swap="outerHTML">Invite more</button>
+    </div>
+  </div>
+</div>

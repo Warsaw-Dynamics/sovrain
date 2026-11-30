@@ -1,0 +1,20 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Sign-in rejected") %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Sign-in request rejected</h1>
+      </div>
+    </header>
+
+    <div class="alert alert-danger" role="alert">{{ message }}</div>
+
+    <p class="small text-muted">
+      We could not confirm which application sent you here, so we did not send you onward.
+    </p>
+
+    <div class="footer-links">
+      <a href="/home">Back to home</a>
+    </div>
+  </div>
+{% endcall %}

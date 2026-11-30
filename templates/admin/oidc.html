@@ -1,0 +1,21 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/oidc-keys.html" as oidc_keys %}
+{% call layout::layout(title = "Signing keys", csrf_token = page.csrf_token, current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "oidc-keys", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Signing keys</h1>
+          <p class="panel-lede">One key set for every OIDC application here. SAML keys are per application, on its Identity Provider tab.</p>
+        </div>
+        <div class="cluster">
+          <button class="btn btn-primary btn-sm" type="button"
+                  hx-post="/admin/oidc/keys" hx-target="#oidc-keys" hx-swap="outerHTML">Generate next key</button>
+        </div>
+      </div>
+      {{ oidc_keys::oidc_keys(keys = keys, grace_label = grace_label) }}
+    </main>
+  </div>
+{% endcall %}

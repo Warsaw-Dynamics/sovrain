@@ -1,0 +1,31 @@
+services:
+  sovrain:
+    image: releases.sovrain.app/sovrain:${SOVRAIN_VERSION:?set SOVRAIN_VERSION in .env}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: selfhost
+    volumes:
+      - sovrain-data:/data
+
+  caddy:
+    image: docker.io/library/caddy:2
+    restart: unless-stopped
+    depends_on:
+      - sovrain
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SOVRAIN_HOSTS: ${SOVRAIN_HOSTS:?set SOVRAIN_HOSTS in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  sovrain-data:
+    name: sovrain-data
+  caddy-data:
+  caddy-config:

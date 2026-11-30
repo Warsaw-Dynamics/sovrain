@@ -1,0 +1,28 @@
+{% import "admin/copy-field.html" as copy_field %}
+{% import "partials/icon.html" as icon %}
+{% macro application_idp_metadata(idp_metadata_url, idp_entity_id, idp_sso_url) %}
+
+<p class="card-intro">Hand this XML to the service provider so it knows where to send users and how to verify our signatures.</p>
+<div class="field">
+  <label class="form-label" for="idp-metadata-url">Metadata URL</label>
+  <div class="field-row">
+    {{ copy_field::copy_field(id = "idp-metadata-url", value = idp_metadata_url, copy_label = "Copy metadata URL") }}
+    <a class="btn btn-secondary btn-field" href="{{ idp_metadata_url|href }}" download>{{ icon::icon(name = "download", size = 14) }} Download XML</a>
+  </div>
+</div>
+<div class="sub-block">
+  <span class="sub-block-title">Or configure your service provider manually</span>
+  <div class="grid-2">
+    <div class="field">
+      <label class="form-label" for="idp-entity-id">Identity provider entity ID</label>
+      {{ copy_field::copy_field(id = "idp-entity-id", value = idp_entity_id, copy_label = "Copy identity provider entity ID") }}
+      <span class="form-text">Paste it where the service provider asks for the IdP entity ID (also called issuer).</span>
+    </div>
+    <div class="field">
+      <label class="form-label" for="idp-sso-url">Identity provider single sign-on URL</label>
+      {{ copy_field::copy_field(id = "idp-sso-url", value = idp_sso_url, copy_label = "Copy single sign-on URL") }}
+      <span class="form-text">Where the service provider sends users to sign in (HTTP-Redirect and HTTP-POST).</span>
+    </div>
+  </div>
+</div>
+{% endmacro %}

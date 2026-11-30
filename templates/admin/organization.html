@@ -1,0 +1,91 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% call layout::layout(title = "Organization", current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "organization", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Organization</h1>
+          <p class="panel-lede">{{ slug }}</p>
+        </div>
+      </div>
+
+{% if terms.is_shown() %}
+      <section class="card card-compact">
+        <div class="card-header"><h2 class="card-title">Terms of Service</h2></div>
+{% if terms.accepted.is_some() || terms.error.is_some() || (terms.asked && terms.offer.is_none()) %}
+        <div class="card-body vstack">
+{% if let Some(accepted) = terms.accepted %}
+          <p>Your organization accepted the Terms of Service version <a href="{{ accepted.terms.href }}">{{ accepted.terms.number }}</a> and the Data Processing Agreement version <a href="{{ accepted.dpa.href }}">{{ accepted.dpa.number }}</a> on {{ accepted.on }}.</p>
+{% endif %}
+          {% if let Some(error) = terms.error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+{% if terms.asked && terms.offer.is_none() %}
+          <div class="alert alert-warning">The Terms of Service could not be loaded. Reload the page in a moment.</div>
+{% endif %}
+        </div>
+{% endif %}
+{% if terms.asked %}
+{% if let Some(offer) = terms.offer %}
+        <form method="post" action="/admin/organization/accept-terms">
+          <div class="card-body">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            <input type="hidden" name="termsVersion" value="{{ offer.terms.number }}" />
+            <input type="hidden" name="dpaVersion" value="{{ offer.dpa.number }}" />
+            <div class="field">
+              <label class="form-check">
+                <input type="checkbox" id="acceptTerms" name="acceptTerms" required />
+                <span>I accept the <a href="{{ offer.terms.href }}" target="_blank" rel="noopener">Terms of Service</a> and the <a href="{{ offer.dpa.href }}" target="_blank" rel="noopener">Data Processing Agreement</a> on behalf of the organization.</span>
+              </label>
+            </div>
+          </div>
+          <div class="card-footer">
+            <button class="btn btn-primary" type="submit">Accept</button>
+          </div>
+        </form>
+{% endif %}
+{% endif %}
+      </section>
+
+{% endif %}
+      <section class="card card-compact">
+        <div class="card-header"><h2 class="card-title">Delete organization</h2></div>
+{% if let Some(delete_after) = delete_after %}
+        <form method="post" action="/admin/organization/cancel">
+          <div class="card-body vstack">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            <div class="alert alert-warning">
+              The organization {{ slug }} is locked and will be deleted with all its data on {{ delete_after }}.
+              Only owners can sign in until then.
+            </div>
+            <p>You can still <a href="/admin/backup">export a backup</a> of the organization until it is deleted.</p>
+            {% if let Some(error) = error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+          </div>
+          <div class="card-footer">
+            <button class="btn btn-primary" type="submit">Cancel the deletion</button>
+          </div>
+        </form>
+{% else %}
+        <form method="post" action="/admin/organization/delete">
+          <div class="card-body vstack">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            <p>
+              Deleting the organization locks it at once: only owners can sign in, and sign-in to applications stops.
+              After 30 days the organization and all its data are deleted for good. Until then an owner can cancel
+              the deletion here. Every owner gets an email.
+            </p>
+            {% if let Some(error) = error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+            <div class="field">
+              <label class="form-label" for="confirm">Type {{ slug }} to confirm</label>
+              <input class="form-control" id="confirm" name="confirm" type="text" autocomplete="off" required />
+            </div>
+          </div>
+          <div class="card-footer">
+            <button class="btn btn-danger" type="submit">Delete organization</button>
+          </div>
+        </form>
+{% endif %}
+      </section>
+    </main>
+  </div>
+{% endcall %}

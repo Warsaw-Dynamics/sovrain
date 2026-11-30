@@ -1,0 +1,8 @@
+{% macro preferences_preview(preview) %}
+
+<div><strong>Date:</strong> {{ preview.date }}</div>
+<div><strong>Time:</strong> {{ preview.time }}</div>
+<div><strong>Date &amp; time:</strong> {{ preview.date_time }}</div>
+<div><strong>Zone / Locale:</strong> {{ preview.zone_id }} · {{ preview.locale_tag }}</div>
+{% endmacro %}
+{{ preferences_preview(preview = preview) }}

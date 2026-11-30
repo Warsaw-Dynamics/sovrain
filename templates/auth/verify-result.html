@@ -1,0 +1,15 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = self.title(), csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">{{ self.title() }}</h1>
+        <p class="login-subtitle">{{ self.subtitle() }}</p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <a class="btn btn-primary w-100" href="/login">{{ self.cta_label() }}</a>
+    </section>
+  </div>
+{% endcall %}

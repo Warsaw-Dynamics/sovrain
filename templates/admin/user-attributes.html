@@ -1,0 +1,94 @@
+{% macro user_attributes(user_id, attributes, editing: bool = false, bank_attributes = Vec::<String>::new(), error: Option<&str> = None) %}
+
+<div id="user-attributes" class="editable">
+  {% if *editing %}
+    <form class="form" id="u-attrs-form"
+          hx-post="/admin/users/{{ user_id }}/attributes" hx-target="#user-attributes" hx-swap="outerHTML">
+      {% if let Some(error) = error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+      {% endif %}
+      {% if bank_attributes.is_empty() %}
+        <p class="small text-muted">No attributes defined —
+          <a href="/admin/attributes">manage attributes</a> to create some.</p>
+      {% else %}
+        <div class="table-responsive">
+        <table class="kv-table">
+          <thead>
+            <tr>
+              <th>Key</th>
+              <th>Value</th>
+              <th class="row-actions">&nbsp;</th>
+            </tr>
+          </thead>
+          <tbody data-kv-body>
+            {% for attr in attributes.iter() %}
+              <tr>
+                <td>
+                  <select class="form-select" name="attr_key">
+                    {% for bank in bank_attributes.iter() %}
+                      <option value="{{ bank }}"{% if bank.as_str() == attr.key.as_str() %} selected{% endif %}>{{ bank }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td><input class="form-control" name="attr_value" type="text"{{ attr.value.as_deref()|attr("value") }} /></td>
+                <td class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-remove>&times;</button></td>
+              </tr>
+            {% endfor %}
+            <template data-kv-template>
+              <tr>
+                <td>
+                  <select class="form-select" name="attr_key">
+                    {% for bank in bank_attributes.iter() %}
+                      <option value="{{ bank }}">{{ bank }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td><input class="form-control" name="attr_value" type="text" placeholder="value" /></td>
+                <td class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-remove>&times;</button></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        </div>
+        <div class="actions" style="align-items:center">
+          <a class="small text-body-secondary" href="/admin/attributes">Manage attributes</a>
+          <button class="btn btn-ghost btn-sm" type="button" data-add-kv>+ Add attribute</button>
+        </div>
+      {% endif %}
+      <div class="editable-actions">
+        <button class="btn btn-ghost btn-sm" type="button"
+                hx-get="/admin/users/{{ user_id }}/attributes" hx-target="#user-attributes" hx-swap="outerHTML">Cancel</button>
+        {% if !bank_attributes.is_empty() %}
+          <button class="btn btn-primary btn-sm" type="submit">Save</button>
+        {% endif %}
+      </div>
+    </form>
+  {% else %}
+    <div class="editable-head">
+      <button class="btn btn-ghost btn-sm icon-btn" type="button"
+              hx-get="/admin/users/{{ user_id }}/attributes?edit=true" hx-target="#user-attributes" hx-swap="outerHTML"
+              title="Edit attributes">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+        Edit
+      </button>
+    </div>
+    {% if attributes.is_empty() %}
+      <p class="small text-muted" style="margin:0">No attributes set.</p>
+    {% else %}
+      <dl class="kv-view">
+        {% for attr in attributes.iter() %}
+          <div class="kv-view-row">
+            <dt class="kv-view-key">{{ attr.key }}</dt>
+            <dd class="kv-view-val">{{ attr.shown() }}</dd>
+          </div>
+        {% endfor %}
+      </dl>
+    {% endif %}
+  {% endif %}
+</div>
+{% endmacro %}
+{{ user_attributes(user_id = user_id, attributes = attributes, editing = editing, bank_attributes = bank_attributes, error = error.as_deref()) }}

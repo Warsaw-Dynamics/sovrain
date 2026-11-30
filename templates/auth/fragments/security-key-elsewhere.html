@@ -1,0 +1,7 @@
+{% macro security_key_elsewhere(key_prompt) %}
+
+{% if key_prompt.only_elsewhere() %}
+  <p class="small text-body-secondary text-warning m-0">Your passkeys and security keys were added on {{ key_prompt.hosts() }} and
+    no longer work here. Add them again after you sign in.</p>
+{% endif %}
+{% endmacro %}

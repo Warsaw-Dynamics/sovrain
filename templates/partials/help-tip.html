@@ -1,0 +1,9 @@
+{# A (?) after a field label: hover or focus shows the text, a tap toggles it (help-tip.js). #}
+{% import "partials/icon.html" as icon %}
+{% macro help_tip(id, label, text) %}
+
+<span class="help-tip">
+  <button class="help-tip-btn" type="button" aria-label="{{ label }}" aria-describedby="{{ id }}">{{ icon::icon(name = "help", size = 16) }}</button>
+  <span class="help-tip-bubble" role="tooltip" id="{{ id }}">{{ text }}</span>
+</span>
+{% endmacro %}

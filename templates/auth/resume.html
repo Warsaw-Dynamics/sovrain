@@ -1,0 +1,37 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Restore email", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Restore email delivery</h1>
+        <p class="login-subtitle">Enter the code from the email we sent you.</p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <form class="form" method="post" action="/restore-email" autocomplete="off">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+
+        {% if let Some(global_error) = global_error %}
+          <div class="alert alert-danger">{{ global_error }}</div>
+        {% endif %}
+
+        <div class="field">
+          <label class="form-label" for="code">Code</label>
+          <input class="form-control form-control-code form-control-spaced" id="code" name="code" type="text"
+                 value="{{ code }}" autocomplete="off"
+                 inputmode="text" maxlength="20" required />
+          {% if let Some(code_error) = code_error %}
+            <span class="invalid-feedback d-block">{{ code_error }}</span>
+          {% endif %}
+        </div>
+
+        <button class="btn btn-primary w-100" type="submit">Restore email</button>
+      </form>
+    </section>
+
+    <div class="footer-links">
+      <span>Don't have a code? Wait an hour and try again.</span>
+    </div>
+  </div>
+{% endcall %}

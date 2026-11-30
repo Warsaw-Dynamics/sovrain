@@ -1,0 +1,161 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% import "profile/preferences-preview.html" as preferences_preview %}
+{% import "partials/photo-card.html" as photo_card %}
+{% call layout::layout(
+    title = "Profile",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  {% if let Some(current_user) = page.current_user %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "profile", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Profile</h1>
+        <p class="profile-shell-subtitle">{{ current_user.login }}</p>
+      </header>
+
+      {% if let Some(notice) = notice %}
+        <div class="alert alert-success">{{ notice }}</div>
+      {% endif %}
+      {% if let Some(error) = error %}
+        <div class="alert alert-danger">{{ error }}</div>
+      {% endif %}
+
+      <div class="profile-columns">
+        <div class="vstack">
+          {{ photo_card::photo_card(avatar_src = "/avatars/me", action = "/profile/photo", csrf_token = page.csrf_token) }}
+
+          <section class="card card-body">
+            <form class="form" method="post" action="/profile/password">
+              <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+
+              <div class="field">
+                <label class="form-label" for="current_password">Current password</label>
+                <input class="form-control" id="current_password" name="current_password" type="password"
+                       autocomplete="current-password" required />
+              </div>
+
+              <div class="field">
+                <label class="form-label" for="new_password">New password</label>
+                <input class="form-control" id="new_password" name="new_password" type="password"
+                       autocomplete="new-password" minlength="8" required />
+                <span class="form-text">At least 8 characters.</span>
+              </div>
+
+              <div class="field">
+                <label class="form-label" for="confirm_password">Confirm new password</label>
+                <input class="form-control" id="confirm_password" name="confirm_password" type="password"
+                       autocomplete="new-password" minlength="8" required />
+              </div>
+
+              <button class="btn btn-primary w-100" type="submit">Change password</button>
+            </form>
+          </section>
+
+          <section class="card card-body">
+            <h3 class="card-title">Email</h3>
+            {% if let Some(address) = current_user.email.address() %}
+              {% if current_user.email.is_verified() %}
+                <p>{{ address.canonical }} <span class="badge text-bg-success">verified</span></p>
+              {% else %}
+                <p>{{ address.canonical }} <span class="badge text-bg-warning">pending verification</span></p>
+                <form class="form" method="post" action="/profile/email/resend">
+                  <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+                  <button class="btn btn-secondary w-100" type="submit">Resend verification email</button>
+                </form>
+              {% endif %}
+            {% endif %}
+            <form class="form" method="post" action="/profile/email">
+              <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+              <div class="field">
+                <label class="form-label" for="email">{% if current_user.email.address().is_some() %}Replace email{% else %} Add email{% endif %}</label>
+                <input class="form-control" id="email" name="email" type="email" autocomplete="email" required />
+              </div>
+              <button class="btn btn-primary w-100" type="submit">Save email</button>
+            </form>
+          </section>
+        </div>
+        <div class="vstack">
+          <section class="card card-body">
+            <form class="form" method="post" action="/profile/preferences" id="preferences-form">
+              <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+
+              <div class="grid-2">
+                <div class="field">
+                  <label class="form-label" for="prefs_timezone">Time zone</label>
+                  <select id="prefs_timezone" name="timezone" required
+                          hx-get="/profile/preferences/preview"
+                          hx-trigger="change"
+                          hx-target="#prefs-preview-after"
+                          hx-include="#prefs_timezone, #prefs_locale">
+                    {% for zone in timezones.iter() %}
+                      {% if *zone == self.current_zone_id() %}
+                        <option value="{{ zone }}" selected>{{ zone }}</option>
+                      {% else %}
+                        <option value="{{ zone }}">{{ zone }}</option>
+                      {% endif %}
+                    {% endfor %}
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label class="form-label" for="prefs_locale">Locale</label>
+                  <select id="prefs_locale" name="locale" required
+                          hx-get="/profile/preferences/preview"
+                          hx-trigger="change"
+                          hx-target="#prefs-preview-after"
+                          hx-include="#prefs_timezone, #prefs_locale">
+                    {% for supported in locales.iter() %}
+                      {% if supported.tag == self.current_locale_tag() %}
+                        <option value="{{ supported.tag }}" selected>{{ supported.name }} ({{ supported.tag }})</option>
+                      {% else %}
+                        <option value="{{ supported.tag }}">{{ supported.name }} ({{ supported.tag }})</option>
+                      {% endif %}
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div>
+                  <h4 class="card-title">Example (now)</h4>
+                  {% if let Some(preview) = current_preview %}
+                    {{ preferences_preview::preferences_preview(preview = preview) }}
+                  {% endif %}
+                </div>
+                <div>
+                  <h4 class="card-title">Example (after)</h4>
+                  <div id="prefs-preview-after">
+                    {% if let Some(preview) = preview %}
+                      {{ preferences_preview::preferences_preview(preview = preview) }}
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+
+              <button class="btn btn-primary w-100" type="submit">Save preferences</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      if (typeof TomSelect === 'undefined') return;
+      new TomSelect('#prefs_timezone', {
+        maxOptions: 1000,
+        searchField: ['text', 'value']
+      });
+      new TomSelect('#prefs_locale', {
+        maxOptions: 1000,
+        searchField: ['text', 'value']
+      });
+    });
+  </script>
+  {% endif %}
+{% endcall %}

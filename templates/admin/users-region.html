@@ -1,0 +1,32 @@
+{% import "partials/table/th-sort.html" as th_sort %}
+{% import "partials/table/footer.html" as footer %}
+{% import "admin/user-row.html" as user_row %}
+{% macro users_region(rows, sort, paging) %}
+
+<div id="users-region">
+  <div class="table-responsive table-card">
+  <table class="table">
+    <thead>
+      <tr>
+        {{ th_sort::th_sort(sort = sort, key = "email", label = "User", url = "/admin/users", region_id = "users-region", form_selector = Some("#users-form")) }}
+        {{ th_sort::th_sort(sort = sort, key = "name", label = "Name", url = "/admin/users", region_id = "users-region", form_selector = Some("#users-form")) }}
+        <th>Status</th>
+        {{ th_sort::th_sort(sort = sort, key = "created", label = "Created", url = "/admin/users", region_id = "users-region", form_selector = Some("#users-form")) }}
+        <th class="text-end text-nowrap">&nbsp;</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if rows.is_empty() %}
+        <tr><td colspan="5" class="table-empty">No users match.</td></tr>
+      {% else %}
+        {% for r in rows.iter() %}
+          {{ user_row::user_row(row = r) }}
+        {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+  </div>
+  {{ footer::footer(sort = sort, paging = paging, url = "/admin/users", region_id = "users-region", form_selector = Some("#users-form")) }}
+</div>
+{% endmacro %}
+{{ users_region(rows = rows, sort = sort, paging = paging) }}

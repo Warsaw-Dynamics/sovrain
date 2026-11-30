@@ -1,0 +1,37 @@
+{% macro applications_region(view) %}
+
+<div id="applications-region">
+  <div class="app-grid">
+    {% for card in view.cards.iter() %}
+      {% let app = card.app %}
+      <a class="app-card" href="/admin/applications/{{ app.id }}">
+        <div class="app-card-head">
+          <span class="app-card-name">{{ app.name }}</span>
+          <span class="badge">{{ card.kind }}</span>
+          {% if app.require_two_step %}
+            <span class="badge text-bg-primary" title="Requires two-step sign-in">2FA</span>
+          {% endif %}
+          {% if card.active %}
+            <span class="badge text-bg-success">active</span>
+          {% else %}
+            <span class="badge text-bg-warning">disabled</span>
+          {% endif %}
+        </div>
+        <span class="app-card-entity">{{ card.entity }}</span>
+        <div class="app-card-meta">
+          <span><strong>{{ card.group_count }}</strong> groups</span>
+          {% if card.last_sign_in.is_empty() %}
+            <span>no sign-ins yet</span>
+          {% else %}
+            <span>last sign-in <strong>{{ card.last_sign_in }}</strong> ago</span>
+          {% endif %}
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+  {% if view.cards.is_empty() %}
+    <p class="table-empty">No applications match.</p>
+  {% endif %}
+</div>
+{% endmacro %}
+{{ applications_region(view = view) }}

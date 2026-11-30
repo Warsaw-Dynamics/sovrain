@@ -1,0 +1,7 @@
+{% import "admin/application-sp-metadata.html" as application_sp_metadata %}
+{% import "admin/application-sp-certs.html" as application_sp_certs %}
+{% import "admin/application-acs.html" as application_acs %}
+{{ application_sp_metadata::application_sp_metadata(view = view) }}
+{{ application_sp_certs::application_sp_certs(view = view, oob = true) }}
+{{ application_acs::application_acs(view = view, oob = true) }}
+<code class="code-inline" title="Entity ID" id="app-entity-id" hx-swap-oob="true">{{ view.config.entity_id }}</code>

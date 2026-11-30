@@ -1,0 +1,6 @@
+{% macro price_summary(price) %}
+<div class="price-summary">
+  <div class="price-rate"><span class="price-amount">{{ price.rate }}</span><span class="price-unit">per user<br />per month</span></div>
+  {% if !price.lines.is_empty() %}<dl class="price-lines">{% for line in price.lines %}<dt>{{ line.0 }}</dt><dd>{{ line.1 }}</dd>{% endfor %}</dl>{% endif %}
+</div>
+{% endmacro %}

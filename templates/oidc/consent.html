@@ -1,0 +1,35 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Allow access", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Allow access?</h1>
+        <p class="small text-muted m-0 mt-1">
+          {% if let Some(acting_as) = acting_as %}
+            <strong>{{ application_name }}</strong> wants to sign you in as <strong>{{ acting_as }}</strong> and read the following about <strong>{{ acting_as }}</strong>.
+          {% else %}
+            <strong>{{ application_name }}</strong> wants to sign you in and read the following about you.
+          {% endif %}
+        </p>
+      </div>
+    </header>
+
+    <ul class="small text-body-secondary">
+      {% for release in scopes %}
+        <li><code class="code-inline">{{ release.scope }}</code> — {{ release.description }}{% for claim in release.extra_claims %}, {{ claim }}{% endfor %}</li>
+      {% endfor %}
+    </ul>
+
+    <form method="post" action="/oidc/consent?{{ query }}" class="form">
+      <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+      <div class="actions actions-reverse">
+        <button class="btn btn-primary" type="submit" name="allow" value="1">Allow</button>
+        <button class="btn btn-ghost" type="submit">Deny</button>
+      </div>
+    </form>
+
+    <p class="small text-muted">
+      Allowing is remembered, so you will not be asked again unless the application starts asking for more.
+    </p>
+  </div>
+{% endcall %}

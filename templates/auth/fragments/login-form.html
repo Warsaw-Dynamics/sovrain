@@ -1,0 +1,39 @@
+{% macro login_form(csrf_token, form, errors, next: Option<&str> = None, reauth: bool = false) %}
+
+<form id="login-form" class="form" method="post" action="/login"
+      hx-post="/login"
+      hx-target="this"
+      hx-swap="outerHTML"
+      hx-status:4xx="target:#login-form-alert swap:innerHTML"
+      hx-status:5xx="target:#login-form-alert swap:innerHTML"
+      autocomplete="on">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+  {% if let Some(next) = next %}
+    <input type="hidden" name="next" value="{{ next }}" />
+  {% endif %}
+  {% if *reauth %}
+    <input type="hidden" name="reauth" value="1" />
+  {% endif %}
+  <div id="login-form-alert" class="form-alert-slot">
+    {% if let Some(display_error) = errors.display() %}
+      <div class="alert alert-danger" role="alert">{{ display_error }}</div>
+    {% endif %}
+  </div>
+
+  <div class="field">
+    <label class="form-label" for="identifier">Email or login name</label>
+    <input class="form-control" id="identifier" name="identifier" type="text"
+           value="{{ form.identifier }}" autocomplete="username" required />
+  </div>
+
+  <div class="field">
+    <label class="form-label" for="password">Password</label>
+    <input class="form-control" id="password" name="password" type="password"
+           autocomplete="current-password" required />
+  </div>
+
+  <button class="btn btn-primary w-100" type="submit">Sign in</button>
+</form>
+{% endmacro %}
+{# Also the response to an htmx POST /login: rendered on its own from LoginFormFragment. #}
+{{ login_form(csrf_token = csrf_token, form = form, errors = errors, next = next.as_deref(), reauth = reauth) }}

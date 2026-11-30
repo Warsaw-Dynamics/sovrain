@@ -1,0 +1,20 @@
+{% macro brand_mark(chrome, modifier = "") %}
+
+{% let b = chrome.branding %}
+<a class="wordmark {{ modifier }}" href="/">
+  {% if chrome.shows_app_icon() %}
+    {% for theme in crate::web::page::Theme::ALL %}
+      <img class="wordmark-icon brand-only-{{ theme.slug() }}" src="{{ theme.app_icon_url() }}" alt="" />
+    {% endfor %}
+  {% else %}
+    {% for theme in crate::web::page::Theme::ALL %}
+      {% if b.theme(theme).has_icon %}
+        <img class="wordmark-icon brand-only-{{ theme.slug() }}" src="{{ chrome.icon_url(theme) }}" alt="" />
+      {% else %}
+        <span class="wordmark-initials brand-only-{{ theme.slug() }}">{{ b.initials() }}</span>
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+  <span>{{ b.app_name }}</span>
+</a>
+{% endmacro %}

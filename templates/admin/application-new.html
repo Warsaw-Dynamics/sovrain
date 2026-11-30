@@ -1,0 +1,94 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% call layout::layout(title = "New application", csrf_token = page.csrf_token, current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "applications", apps = Some(page.nav.apps), current_app_id = -1, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main admin-main-detail">
+
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/admin/applications">applications</a></li>
+        <li class="breadcrumb-item active">new</li>
+      </ol>
+
+        <header class="page-header">
+          <div class="page-header-top">
+            <div class="page-header-text">
+              <h1 class="page-header-title">Add application</h1>
+              <div class="page-header-meta">
+                <span>Pick a protocol, name and slug. The rest of the configuration becomes available once the application exists.</span>
+              </div>
+            </div>
+          </div>
+        </header>
+        <form class="vstack gap-3" method="post" action="/admin/applications">
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+          <section class="card form-card">
+            <div class="card-header"><h3 class="card-title">App identity</h3><span class="section-meta">app.identity</span></div>
+            <div class="card-body">
+              <div class="grid-2">
+                <div class="field">
+                  <label class="form-label" for="a-name">Application name</label>
+                  <input class="form-control" id="a-name" name="name" type="text" placeholder="e.g. Salesforce Production" required />
+                </div>
+                <div class="field">
+                  <label class="form-label" for="a-slug">Slug</label>
+                  <input class="form-control form-control-code" id="a-slug" name="slug" type="text" required />
+                  <span class="form-text">Used in the application's endpoint URLs. Lowercase, no spaces.</span>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label class="form-label" for="a-type">Application type</label>
+                  <select class="form-select" id="a-type" name="type">
+                    <option value="SAML" selected>SAML 2.0 (SSO)</option>
+                    <option value="OIDC">OpenID Connect (SSO)</option>
+                    <option value="SCIM">Standalone SCIM (provisioning only)</option>
+                  </select>
+                  <span class="form-text">SAML and OpenID Connect apps sign users in; a SAML app can also provision accounts. Standalone SCIM only syncs accounts to the SP &mdash; no sign-in. OpenID Connect cannot be changed later.</span>
+                </div>
+                <div class="field" data-app-prov-field>
+                  <span class="form-label">Provisioning</span>
+                  <label class="checkbox-row">
+                    <input type="checkbox" name="provisioning" />
+                    <span>Add SCIM provisioning to this app</span>
+                  </label>
+                  <span class="form-text">Shows the Provisioning tab; connection setup happens there.</span>
+                </div>
+              </div>
+            </div>
+          </section>
+          <div class="alert alert-info" data-protocol-note="SAML">
+            All SAML configuration will be available after creation. We'll generate an <strong>RSA-2048</strong> signing key with <strong>SHA-256</strong> hashing for you; you can rotate to a different algorithm later. SCIM provisioning stays off until you connect the SP's SCIM endpoint.
+          </div>
+          <div class="alert alert-info" data-protocol-note="OIDC" hidden>
+            Client credentials and redirect URIs become available after creation. Signing keys are one set per organization, on <a href="/admin/oidc">Signing keys</a>.
+          </div>
+          <div class="alert alert-info" data-protocol-note="SCIM" hidden>
+            Provisioning configuration will be available after creation. Connect the SP's SCIM endpoint and run a connection test to start syncing accounts &mdash; this app has no sign-in.
+          </div>
+          <script>
+            (function () {
+              var typeSel = document.getElementById('a-type');
+              var notes = document.querySelectorAll('[data-protocol-note]');
+              var provisioning = document.querySelector('[data-app-prov-field]');
+              function apply() {
+                notes.forEach(function (note) {
+                  note.hidden = note.dataset.protocolNote !== typeSel.value;
+                });
+                provisioning.hidden = typeSel.value !== 'SAML';
+              }
+              typeSel.addEventListener('change', apply);
+              apply();
+            })();
+          </script>
+          <div class="save-bar">
+            <div class="save-bar-actions">
+              <a class="btn btn-ghost btn-sm" href="/admin/applications">Cancel</a>
+              <button class="btn btn-primary btn-sm" type="submit">Create application</button>
+            </div>
+          </div>
+        </form>
+
+    </main>
+  </div>
+{% endcall %}

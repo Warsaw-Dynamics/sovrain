@@ -1,0 +1,26 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Connect device", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Connect a device</h1>
+        <p class="login-subtitle">Enter the code shown in your terminal or script.</p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <form class="form" method="post" action="/device" autocomplete="off">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        <div class="field">
+          <label class="form-label" for="code">Code</label>
+          <input class="form-control form-control-code form-control-spaced" id="code" name="code" type="text"
+                 value="{{ code }}" maxlength="16" autocapitalize="characters" autofocus required />
+          {% if let Some(error) = error %}
+            <span class="invalid-feedback d-block">{{ error }}</span>
+          {% endif %}
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Continue</button>
+      </form>
+    </section>
+  </div>
+{% endcall %}

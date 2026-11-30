@@ -1,0 +1,15 @@
+{% macro sort_link(sort, key, label, url, region_id, form_selector: Option<&str> = None) %}
+
+{% let next = sort.toggle_for(key) %}
+
+<a class="th-sort {% if sort.is_active(key) %}th-sort-active{% endif %}"
+   href="{{ url|href }}?sort={{ next.key() }}&dir={{ next.dir().as_param() }}&page=1"
+   hx-get="{{ url }}?sort={{ next.key() }}&dir={{ next.dir().as_param() }}&page=1"
+   hx-target="#{{ region_id }}"
+   hx-swap="outerHTML"
+   {{ form_selector|attr("hx-include") }}
+   hx-push-url="true">
+  {{ label }}
+  <span class="th-sort-arrow">{{ sort.arrow_for(key) }}</span>
+</a>
+{% endmacro %}

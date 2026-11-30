@@ -1,0 +1,38 @@
+{% import "authLayout.html" as auth_layout %}
+{% import "auth/fragments/login-form.html" as login_form %}
+{% call auth_layout::auth_layout(title = "Sign in", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Sign in</h1>
+        <p class="login-subtitle">One identity. Every org you belong to.</p>
+      </div>
+    </header>
+
+    {% if reauth %}
+      <div class="alert alert-info">Sign in again to confirm it's you.</div>
+    {% else if let Some(current_user) = page.current_user %}
+      <div class="alert alert-info">
+        You're signed in as {{ current_user.login }}.
+        <a href="/home">Go to home</a>.
+      </div>
+    {% endif %}
+
+    {% if let Some(notice) = notice %}
+      <div class="alert {{ notice.alert_class() }}" role="alert">{{ notice.message() }}</div>
+    {% endif %}
+
+    <section class="card card-body">
+      {{ login_form::login_form(
+          csrf_token = page.csrf_token,
+          form = form,
+          errors = errors,
+          next = next.as_deref(),
+          reauth = reauth) }}
+    </section>
+
+    <div class="footer-links">
+      <a href="/login/reset">Forgot your password?</a>
+    </div>
+  </div>
+{% endcall %}

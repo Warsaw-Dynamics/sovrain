@@ -1,0 +1,19 @@
+{% import "partials/icon.html" as icon %}
+{% macro slug_status(check) %}
+
+{# Sits in the label row, so an answer never moves the fields below it; the full reason is the hover title. #}
+<span class="slug-status slug-status-{{ check.tone() }}" id="slug-status" aria-live="polite"{% if !check.detail.is_empty() %}
+      title="{{ check.detail }}"{% endif %}>
+  {% if check.kind.is_available() %}
+    {{ icon::icon(name = "check", size = 14) }}
+  {% else if !check.kind.is_none() %}
+    {{ icon::icon(name = "x", size = 14) }}
+  {% endif %}
+  <span>{{ check.label }}</span>
+  {% if check.kind.is_invalid() %}
+    <span class="visually-hidden">{{ check.detail }}</span>
+  {% endif %}
+</span>
+{% endmacro %}
+{# Also the response to the htmx GET /register/slug: rendered on its own from SlugStatus. #}
+{{ slug_status(check = check) }}

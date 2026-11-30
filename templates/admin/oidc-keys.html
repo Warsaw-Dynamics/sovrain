@@ -1,0 +1,55 @@
+{% macro oidc_keys(keys, grace_label) %}
+<div id="oidc-keys">
+  <div class="table-responsive table-card">
+  <table class="signin-table">
+    <thead>
+      <tr>
+        <th>Status</th>
+        <th>Key ID</th>
+        <th>Algorithm</th>
+        <th>Created</th>
+        <th>Retired</th>
+        <th class="row-actions">&nbsp;</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for k in keys.iter() %}
+        <tr>
+          <td>
+            <span class="badge {% if k.is_active() %}text-bg-success{% endif %}">
+              {{ k.status }}
+            </span>
+          </td>
+          <td class="font-monospace">
+            <div class="cluster cluster-tight">
+              <span class="fingerprint" title="{{ k.kid }}">{{ k.kid }}</span>
+              <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ k.kid }}">Copy</button>
+            </div>
+          </td>
+          <td class="font-monospace">{{ k.algorithm }}</td>
+          <td class="font-monospace"><time datetime="{{ k.inserted_at }}">{{ k.inserted_at }}</time></td>
+          <td class="font-monospace">{% if let Some(retired_at) = k.retired_at %}<time datetime="{{ retired_at }}">{{ retired_at }}</time>{% else %}—{% endif %}</td>
+          <td class="row-actions">
+            {% if k.is_next() %}
+              <button class="btn btn-ghost btn-sm" type="button"
+                      hx-post="/admin/oidc/keys/{{ k.id }}/promote"
+                      hx-target="#oidc-keys" hx-swap="outerHTML">Promote</button>
+              <button class="btn btn-ghost btn-sm" type="button"
+                      hx-post="/admin/oidc/keys/{{ k.id }}/discard"
+                      hx-target="#oidc-keys" hx-swap="outerHTML">Discard</button>
+            {% endif %}
+            {% if k.is_active() %}
+              <button class="btn btn-ghost btn-sm" type="button"
+                      hx-post="/admin/oidc/keys/{{ k.id }}/retire"
+                      hx-target="#oidc-keys" hx-swap="outerHTML">Retire</button>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="small text-muted">A replaced key stays published for {{ grace_label }}, so tokens it already signed keep working.</p>
+</div>
+{% endmacro %}
+{{ oidc_keys(keys = keys, grace_label = grace_label) }}

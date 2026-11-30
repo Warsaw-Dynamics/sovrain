@@ -1,0 +1,11 @@
+{# "Also known as" pills for a field hint: vendor names for the same SAML
+     concept. Pass names pipe-separated, e.g. "Audience URI|SP Entity ID". #}
+{% macro aliases(names) %}
+
+<span class="field-aliases">
+  <span class="field-aliases-label">Also known as</span>
+  {% for a in names.split('|') %}
+    <span class="badge badge-sm">{{ a }}</span>
+  {% endfor %}
+</span>
+{% endmacro %}

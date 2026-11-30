@@ -1,0 +1,69 @@
+{% import "partials/table/footer.html" as footer %}
+{% macro group_members(view, oob: bool = false) %}
+
+{# data-filter tells group-picking.js when a swap brought a different filter (the selection is dropped
+     then); data-matching is how many members "Select all matching" would pick. #}
+<div id="members-region" data-members-region data-filter="{{ view.status() }}|{{ view.q() }}"
+     data-matching="{{ view.page.total() }}">
+  {% if *oob %}
+    <strong id="member-count" hx-swap-oob="true">{{ view.counts.total }}</strong>
+    <span class="text-muted font-monospace" id="member-count-tab" hx-swap-oob="true">{{ view.counts.total }}</span>
+    <span class="segmented-count font-monospace" id="member-count-all" hx-swap-oob="true">{{ view.counts.total }}</span>
+    <span class="segmented-count font-monospace" id="member-count-active" hx-swap-oob="true">{{ view.counts.active }}</span>
+    <span class="segmented-count font-monospace" id="member-count-invited" hx-swap-oob="true">{{ view.counts.invited }}</span>
+    <span class="segmented-count font-monospace" id="member-count-suspended" hx-swap-oob="true">{{ view.counts.suspended }}</span>
+  {% endif %}
+  <div class="table-responsive table-card">
+  <table class="table">
+    <thead>
+      <tr>
+        {% if !view.read_only() %}
+          <th class="table-check"><input type="checkbox" data-bulk-page aria-label="Select everyone on this page" /></th>
+        {% endif %}
+        <th>Member</th>
+        <th>Status</th>
+        <th>Added</th>
+        <th class="text-end text-nowrap">&nbsp;</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if view.rows.is_empty() %}
+        <tr><td colspan="{% if view.read_only() %}4{% else %}5{% endif %}" class="table-empty">{% if view.q().is_empty() && view.status().is_empty() %}No members yet.{% else %}No members match.{% endif %}</td></tr>
+      {% endif %}
+      {% for m in view.rows.iter() %}
+        {% let fresh = view.is_fresh(m.id) %}
+        <tr{% if fresh %} class="is-new"{% endif %}>
+          {% if !view.read_only() %}
+            <td class="table-check"><input type="checkbox" data-bulk-check value="{{ m.id }}" aria-label="Select {{ m.email() }}" /></td>
+          {% endif %}
+          <td>
+            <span class="user-cell">
+              <span class="avatar">{{ crate::web::page::utf16_prefix(m.label(), 1).to_uppercase() }}</span>
+              <span class="user-cell-meta">
+                <a class="table-row-link" href="/admin/users/{{ m.id }}">{{ m.label() }}</a>
+                <span class="user-cell-name">{{ m.email() }}</span>
+              </span>
+              {% if fresh %}<span class="chip chip-accent">new</span>{% endif %}
+            </span>
+          </td>
+          <td>
+            {{ crate::web::admin::users::status_badge(&m.status())|safe }}
+          </td>
+          <td class="font-monospace">{% if fresh %}today{% else %}{{ m.added_at.to_java_string()[..10] }}{% endif %}</td>
+          <td class="text-end text-nowrap">
+            {% if !view.read_only() %}
+              <button class="btn btn-ghost btn-sm" type="button" data-remove-one="{{ m.id }}"
+                      hx-post="/admin/groups/{{ view.group.id }}/members/{{ m.id }}/remove"
+                      hx-include="#members-form" hx-vals='{"page": "{{ view.page.num() }}"}'
+                      hx-target="#members-region" hx-swap="outerHTML" hx-disabled-elt="this">Remove</button>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ footer::footer(sort = view.sort, paging = view.page, url = view.url(), region_id = "members-region", form_selector = Some("#members-form")) }}
+</div>
+{% endmacro %}
+{{ group_members(view = view, oob = oob) }}

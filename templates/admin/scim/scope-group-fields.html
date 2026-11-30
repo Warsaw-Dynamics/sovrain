@@ -1,0 +1,48 @@
+{% macro scope_group_fields(g, base) %}
+<td data-scope-sync-col>
+  <div class="cluster cluster-tight">
+    <label class="checkbox-row"><input type="radio" name="sync_{{ g.group_id }}" value="group"{{ g.sync|attr("checked") }} data-scope-sync /> <span>Group+members</span></label>
+    <label class="checkbox-row"><input type="radio" name="sync_{{ g.group_id }}" value="members"{{ (!g.sync)|attr("checked") }} data-scope-sync /> <span>Members only</span></label>
+  </div>
+</td>
+<td>
+  <div data-sp-choice{{ (!g.sync)|attr("hidden") }}>
+  <select class="form-select js-searchable" name="sp_target_{{ g.group_id }}" data-create data-create-prefix="name:" data-create-label="Create {0} in the SP" data-empty-option data-remote="2"
+          data-sp-picker data-sp-external-id="{{ g.target_external_id() }}"
+          data-sp-saved="{{ g.target_name_sent() }}" data-sp-origin="{{ g.target_origin() }}"
+          data-sp-desired="{{ g.desired_name() }}"
+          {{ g.sp_group_missing()|attr("data-sp-missing") }} data-sp-sources="{{ g.target_sources }}" data-idp-name="{{ g.name }}"
+          {{ (!g.sync)|attr("disabled") }} aria-label="Group name in SP">
+    <optgroup label="Same as IdP name">
+      <option value=""{{ (!g.linked() && g.sp_name.is_none())|attr("selected") }}>Same as IdP name ({{ g.name }})</option>
+    </optgroup>
+    <optgroup label="Groups in the SP" data-sp-optgroup>
+      {% if g.linked() %}<option value="sp:{{ g.target_external_id() }}" selected>{{ g.target_label() }}</option>{% endif %}
+    </optgroup>
+    {% if let Some(sp_name) = g.sp_name %}{% if !g.linked() %}
+      <optgroup label="Created in the SP"><option value="name:{{ sp_name }}" selected>{{ sp_name }}</option></optgroup>
+    {% endif %}{% endif %}
+  </select>
+  <input type="hidden" name="sp_label_{{ g.group_id }}" value="{% if g.linked() %}{{ g.target_name_sent() }}{% endif %}" data-sp-label />
+  </div>
+  <div class="small text-body-secondary" style="margin-top: var(--space-1)">
+    <span class="cluster cluster-tight" data-sp-badges{{ (!g.sync)|attr("hidden") }}>
+      {% if let Some(target) = g.target %}
+        <button class="badge {% if g.linked() %}text-bg-primary{% endif %}" type="button"
+                hx-get="{{ base }}/sp-groups/{{ target.id }}" hx-target="#scim-impact-modal" hx-swap="innerHTML"
+                title="Show this SP group's details.">{% if g.linked() %}linked{% else %}created{% endif %}</button>
+        <button class="badge text-bg-warning" type="button"{{ (!g.renamed_in_sp)|attr("hidden") }}
+                hx-get="{{ base }}/sp-groups/{{ target.id }}" hx-target="#scim-impact-modal" hx-swap="innerHTML"
+                title="The SP calls this group {{ g.seen_name() }}. Click to accept that name; this notice hides after {{ crate::web::admin::scim_views::RENAME_NOTICE_DAYS }} days.">renamed in SP</button>
+        <button class="badge text-bg-danger" type="button"{{ (!g.sp_group_missing())|attr("hidden") }}
+                hx-get="{{ base }}/sp-groups/{{ target.id }}" hx-target="#scim-impact-modal" hx-swap="innerHTML"
+                title="Click to stop using this group, or pick another one; nothing is sent for it.">missing in SP</button>
+      {% endif %}
+      {% if g.pending() %}
+        <a class="badge" href="#prov-activity" title="Nothing has been sent for this row yet; Activity shows the queued operation.">waiting for the next sync</a>
+      {% endif %}
+    </span>
+    <span class="text-muted" data-sp-effect aria-live="polite"></span>
+  </div>
+</td>
+{% endmacro %}

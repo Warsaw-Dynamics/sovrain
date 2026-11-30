@@ -1,0 +1,36 @@
+{# Contents only; the <dialog> is permanent and lives in application-detail.jte. See
+     admin/scim/mapping-impact.jte for why. #}
+{% import "admin/scim/impact-ops.html" as impact_ops %}
+{% macro scope_impact(impact, application_id: i64, enabled: bool = true) %}
+<div class="modal-header"><h3 class="modal-title">Apply scope changes?</h3></div>
+<div class="modal-body">
+  {% for notice in impact.notices.iter() %}
+    {% if notice.is_danger() %}
+      <div class="alert alert-danger">{{ notice.text }}</div>
+    {% else if notice.is_warn() %}
+      <div class="alert alert-warning">{{ notice.text }}</div>
+    {% else %}
+      <p class="small text-body-secondary">{{ notice.text }}</p>
+    {% endif %}
+  {% endfor %}
+  {% if impact.preview.is_config_only %}
+    <p>No provisioning operations result from this change &mdash; configuration only.</p>
+  {% else %}
+    {{ impact_ops::impact_ops(preview = impact.preview) }}
+  {% endif %}
+  {% if !*enabled %}
+    <p class="small text-body-secondary" style="margin-top: var(--space-2)"><strong>Provisioning is currently disabled</strong> &mdash; nothing runs until you enable it on the Connection tab.</p>
+  {% endif %}
+</div>
+<div class="modal-footer">
+  <button class="btn btn-ghost btn-sm" type="button"
+          onclick="this.closest('dialog').close()">Cancel</button>
+  <button class="btn btn-primary btn-sm" type="button"
+          onclick="this.closest('dialog').close()"
+          hx-post="/admin/applications/{{ application_id }}/scim/scope/apply"
+          hx-include="#scim-scope-form"
+          hx-target="#scim-scope-region" hx-swap="outerHTML">Apply</button>
+</div>
+<script>document.getElementById('scim-impact-modal').showModal();</script>
+{% endmacro %}
+{{ scope_impact(impact = impact, application_id = application_id, enabled = enabled) }}

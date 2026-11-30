@@ -1,0 +1,19 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Link expired", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">This link no longer works</h1>
+        <p class="login-subtitle">It was used already, it expired, or a newer one replaced it.</p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <a class="btn btn-primary w-100" href="/login/reset">Send a new link</a>
+    </section>
+
+    <div class="footer-links">
+      <a href="/login">Back to sign in</a>
+    </div>
+  </div>
+{% endcall %}

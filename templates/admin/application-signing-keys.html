@@ -1,0 +1,60 @@
+{% import "partials/icon.html" as icon %}
+{% macro application_signing_keys(view) %}
+{% let base = "/admin/applications/" ~ view.app.id %}
+<section class="card form-card" id="signing-keys">
+  <div class="card-header">
+    <h3 class="card-title">Signing keys</h3>
+    <form id="gen-key-form" class="card-header-actions">
+      <select class="form-select form-select-inline font-monospace" id="next-key-algo" name="algo" aria-label="Algorithm for the next key">
+        {% for a in crate::saml::SigningAlgorithm::ALL %}
+          <option value="{{ a.name() }}">{{ a.label() }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-secondary" type="button" hx-post="{{ base }}/signing-keys" hx-include="#gen-key-form" hx-target="#signing-keys" hx-swap="outerHTML">{{ icon::icon(name = "plus", size = 14) }} Generate next key</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+  <table class="signin-table table-flush keys-table">
+    <thead><tr><th>Status</th><th>Fingerprint</th><th>Algorithm</th><th>Validity</th><th class="row-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+      {% for k in view.keys.iter() %}
+        <tr>
+          <td><span class="badge {% if k.is_active() %}text-bg-success{% endif %}">{{ k.row.status.as_str().to_lowercase() }}</span></td>
+          <td class="font-monospace" title="{{ k.row.fingerprint }}">{{ k.short_fingerprint() }}</td>
+          <td class="font-monospace text-secondary">{{ k.algorithm }}</td>
+          <td>
+            <span class="font-monospace">{{ k.valid_from }} &ndash; {{ k.valid_to }}</span>
+            {% if k.is_active() %}
+              <span class="table-sub">Expires in {{ k.months_left }} {% if k.months_left == 1 %}month{% else %}months{% endif %}</span>
+            {% else %}
+              <span class="table-sub">Created <time datetime="{{ k.inserted_at }}" data-time="rel">{{ k.inserted_at }}</time></span>
+            {% endif %}
+          </td>
+          <td class="row-actions">
+            <div class="icon-actions">
+              <a class="btn-icon" href="{{ base }}/signing-keys/{{ k.row.id }}/certificate" target="_blank" aria-label="View certificate" title="View certificate">{{ icon::icon(name = "eye") }}</a>
+              <a class="btn-icon" href="{{ base }}/signing-keys/{{ k.row.id }}/certificate?download" download aria-label="Download certificate" title="Download certificate">{{ icon::icon(name = "download-row") }}</a>
+              <button class="btn-icon" type="button" data-copy-url="{{ k.row.pem_certificate }}" aria-label="Copy certificate" title="Copy certificate">{{ icon::icon(name = "copy") }}</button>
+              <details class="dropdown">
+                <summary class="btn-icon" aria-label="More actions" title="More actions">{{ icon::icon(name = "more") }}</summary>
+                <div class="dropdown-menu dropdown-menu-end">
+                  <button class="dropdown-item" type="button" data-copy-url="{{ k.row.fingerprint }}">Copy fingerprint</button>
+                  {% if k.is_next() %}
+                    <button class="dropdown-item" type="button" hx-post="{{ base }}/signing-keys/{{ k.row.id }}/promote" hx-target="#signing-keys" hx-swap="outerHTML">Promote</button>
+                    <button class="dropdown-item" type="button" hx-post="{{ base }}/signing-keys/{{ k.row.id }}/discard" hx-target="#signing-keys" hx-swap="outerHTML">Discard</button>
+                  {% endif %}
+                  {% if k.is_active() %}
+                    <button class="dropdown-item dropdown-item-danger" type="button" hx-post="{{ base }}/signing-keys/{{ k.row.id }}/deactivate" hx-target="#signing-keys" hx-swap="outerHTML">Deactivate</button>
+                  {% endif %}
+                </div>
+              </details>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endmacro %}
+{{ application_signing_keys(view = view) }}

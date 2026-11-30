@@ -1,0 +1,18 @@
+{% macro admin(admin) %}
+
+<section aria-label="Administration">
+  <div class="home-section-head">
+    <div class="cluster">
+      <h2 class="home-section-title">Administration</h2>
+      <span class="badge">admin</span>
+    </div>
+    <a class="btn btn-sm btn-secondary" href="/admin/users">Open admin &rarr;</a>
+  </div>
+  <nav class="home-admin">
+    <a class="home-admin-stat" href="/admin/users"><span class="home-admin-value">{{ admin.users }}</span><span class="home-admin-label">users</span></a>
+    <a class="home-admin-stat" href="/admin/users?status=invited"><span class="home-admin-value">{{ admin.pending_invites }}</span><span class="home-admin-label">pending invites</span></a>
+    <a class="home-admin-stat" href="/admin/applications"><span class="home-admin-value">{{ admin.apps }}</span><span class="home-admin-label">apps</span></a>
+    <a class="home-admin-stat" href="/admin/backup"><span class="home-admin-value">{{ admin.backup_age }}</span><span class="home-admin-label {% if admin.backup_overdue %}home-admin-label-warn{% endif %}">since last backup</span></a>
+  </nav>
+</section>
+{% endmacro %}

@@ -1,0 +1,18 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Account deleted", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Your account has been deleted</h1>
+        <p class="login-subtitle">
+          Thanks for using us. If you change your mind, you're welcome to sign up again
+          with the same email.
+        </p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <a class="btn btn-primary w-100" href="/">Back to home</a>
+    </section>
+  </div>
+{% endcall %}

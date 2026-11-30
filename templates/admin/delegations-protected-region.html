@@ -1,0 +1,41 @@
+{% macro delegations_protected_region(protected_groups) %}
+
+{# The picker is the last row; picking a group saves it, after a confirm when shares would end, and the answer
+     replaces this region. Only the select counts: the picker's own search box sits in the same form. #}
+<div id="dlg-protected-region">
+  <form hx-post="/admin/delegations/protected" hx-trigger="change[target.name=='group' && target.value!='']"
+        hx-target="#dlg-protected-region" hx-swap="outerHTML">
+    <table class="group-table dlg-groups-table">
+      <thead><tr><th>Group</th><th>Members</th><th class="row-actions">&nbsp;</th></tr></thead>
+      <tbody>
+        {% if protected_groups.is_empty() %}
+          <tr><td colspan="3" class="text-muted small">No protected groups. Anyone can share their account.</td></tr>
+        {% endif %}
+        {% for g in protected_groups.iter() %}
+          <tr>
+            <td>{{ g.name }}</td>
+            <td><span class="font-monospace text-body-tertiary">{{ g.member_count }}</span></td>
+            <td class="row-actions">
+              <button class="btn btn-ghost btn-sm" type="button" aria-label="Remove {{ g.name }}" title="Remove"
+                      hx-post="/admin/delegations/protected/{{ g.id }}/remove"
+                      hx-target="#dlg-protected-region" hx-swap="outerHTML" hx-disable="this">&times;</button>
+            </td>
+          </tr>
+        {% endfor %}
+        <tr data-draft hidden>
+          <td>
+            <select class="form-select js-searchable" name="group" data-remote="2" data-groups-url="/admin/delegations/groups"
+                    data-placeholder="Search group…" data-no-results="No matching groups" aria-label="Group to protect"></select>
+          </td>
+          <td><span class="font-monospace text-body-tertiary">&ndash;</span></td>
+          <td class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-rm-draft aria-label="Cancel" title="Cancel">&times;</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </form>
+  <div class="dlg-add-group">
+    <button class="btn btn-ghost btn-sm" type="button" data-add-group>+ Add group</button>
+  </div>
+</div>
+{% endmacro %}
+{{ delegations_protected_region(protected_groups = protected_groups) }}

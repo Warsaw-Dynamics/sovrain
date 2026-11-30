@@ -1,0 +1,102 @@
+{% import "admin/delegations-owner-error.html" as delegations_owner_error %}
+
+<form class="dlg-form" id="dlg-share-form" novalidate data-out-from="{{ share.out_from }}" data-out-until="{{ share.out_until }}">
+  <input type="hidden" name="csrf" value="{{ share.csrf_token }}" />
+  <input type="hidden" name="fresh" value="{{ share.fresh }}" />
+  <div class="modal-header">
+    <h2 class="modal-title">New delegation</h2>
+    <button class="btn-close" type="button" data-close aria-label="Close">&times;</button>
+  </div>
+  {% if let Some(banner) = share.form.banner %}
+    <div class="alert alert-danger" role="alert">{{ banner }}</div>
+  {% endif %}
+
+  <div class="field">
+    <label class="form-label" for="dlg-owner">Owner (whose account is shared)</label>
+    <select class="form-select js-searchable" id="dlg-owner" name="owner" data-remote="2"
+            aria-describedby="dlg-owner-error"
+            data-people-url="/admin/delegations/people"
+            hx-get="/admin/delegations/owner-check" hx-trigger="change" hx-target="#dlg-owner-error" hx-swap="outerHTML"
+            data-placeholder="Search name or email…" data-no-results="No matching users">
+      {% if !share.form.owner_label.is_empty() %}
+        <option value="{{ share.form.owner_id }}" selected>{{ share.form.owner_label }}</option>
+      {% endif %}
+    </select>
+    {{ delegations_owner_error::delegations_owner_error(message = share.form.error("owner")) }}
+  </div>
+
+  <div class="field">
+    <label class="form-label" for="dlg-person">Delegate (who signs in as the owner)</label>
+    <select class="form-select js-searchable" id="dlg-person" name="delegate" data-remote="2"
+           {% if share.form.error("delegate").is_some() %} aria-invalid="true" aria-describedby="dlg-person-error"{% endif %}
+            data-people-url="/admin/delegations/people"
+            data-placeholder="Type 2 letters of a name or email…" data-no-results="No matching users">
+      {% if !share.form.delegate_label.is_empty() %}
+        <option value="{{ share.form.delegate_id }}" selected>{{ share.form.delegate_label }}</option>
+      {% endif %}
+    </select>
+    {% if let Some(error) = share.form.error("delegate") %}
+      <span class="invalid-feedback d-block" id="dlg-person-error">{{ error }}</span>
+    {% endif %}
+  </div>
+
+  <div class="field">
+    <label class="form-label" for="dlg-apps">Applications</label>
+    <select class="form-select js-searchable" id="dlg-apps" name="apps" multiple
+           {% if share.form.error("apps").is_some() %} aria-invalid="true" aria-describedby="dlg-apps-error"{% endif %}
+            data-placeholder="Search applications…" data-no-results="No matching applications">
+      {% for app in share.apps.iter() %}
+        <option value="{{ app.id }}"{% if share.form.has_app(app.id) %} selected{% endif %}>{{ app.name }} ({{ app.kind.name() }})</option>
+      {% endfor %}
+    </select>
+    <span class="form-text">Only applications where delegation is allowed are listed ({{ share.apps.len() }} of {{ share.all_apps }}).</span>
+    {% if let Some(error) = share.form.error("apps") %}
+      <span class="invalid-feedback d-block" id="dlg-apps-error">{{ error }}</span>
+    {% endif %}
+  </div>
+
+  <div class="field">
+    <div class="dlg-bar">
+      <span class="form-label">When</span>
+      <button class="btn btn-ghost btn-sm" type="button" data-ooo>I’m out of office</button>
+    </div>
+    <div class="dlg-grid2">
+      <div>
+        <label class="small text-muted" for="dlg-from">From</label>
+        <input class="form-control" id="dlg-from" name="from" type="datetime-local" value="{{ share.form.from }}"
+              {% if share.form.when_error().is_some() %} aria-invalid="true" aria-describedby="dlg-when-error"{% endif %} />
+      </div>
+      <div>
+        <label class="small text-muted" for="dlg-until">Until</label>
+        <input class="form-control" id="dlg-until" name="until" type="datetime-local" value="{{ share.form.until }}"
+              {% if share.form.when_error().is_some() %} aria-invalid="true" aria-describedby="dlg-when-error"{% endif %} />
+      </div>
+    </div>
+    <span class="form-text">Max {{ share.max_days }} days. One delegation is created per application. Times in {{ share.zone }}.</span>
+    {% if let Some(error) = share.form.when_error() %}
+      <span class="invalid-feedback d-block" id="dlg-when-error">{{ error }}</span>
+    {% endif %}
+  </div>
+
+  <div class="field">
+    <label class="form-label" for="dlg-reason">Reason <span class="text-body-tertiary">(optional)</span></label>
+    <textarea class="form-control" id="dlg-reason" name="reason" rows="2" maxlength="500"
+             {% if share.form.error("reason").is_some() %} aria-invalid="true" aria-describedby="dlg-reason-error"{% endif %}
+              placeholder="For example: covering my on-call week">{{ share.form.reason }}</textarea>
+    {% if let Some(error) = share.form.error("reason") %}
+      <span class="invalid-feedback d-block" id="dlg-reason-error">{{ error }}</span>
+    {% endif %}
+  </div>
+
+  <div class="modal-footer" data-error-scope>
+    <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+    <button class="btn btn-primary btn-busy" type="button"
+            hx-post="/admin/delegations" hx-include="closest form"
+            hx-target="#dlg-share-body" hx-swap="innerHTML" hx-disable="this"
+            data-error="Could not create. Try again.">
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      <span data-busy-idle>Create</span>
+      <span data-busy-label>Creating&hellip;</span>
+    </button>
+  </div>
+</form>

@@ -1,0 +1,47 @@
+{% macro user_groups(user_id, groups, own_role: bool = false) %}
+
+{# Group memberships card body on the user page. group-picking.js searches groups through
+     /admin/groups/search, collapses a long chip list and filters it. The save pill sits in the card
+     header, outside this swapped region. #}
+<div id="user-groups" data-user-groups data-user-id="{{ user_id }}">
+  <div class="add-row">
+    <select name="group" multiple data-group-picker aria-label="Add to groups"
+            placeholder="Add to groups - type to search"></select>
+    <button class="btn btn-primary btn-sm btn-busy" type="button" data-group-add disabled
+            hx-post="/admin/users/{{ user_id }}/groups/add" hx-include="closest [data-user-groups]"
+            hx-target="#user-groups" hx-swap="outerHTML" hx-disable="this">
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      <span data-busy-idle data-group-add-label>Add</span>
+      <span data-busy-label>Adding&hellip;</span>
+    </button>
+  </div>
+  <div class="gchips-head">
+    <span class="small text-muted">Member of <strong>{{ groups.len() }}</strong> {% if groups.len() == 1 %}group{% else %}groups{% endif %}</span>
+    <input class="form-control" type="search" data-group-filter placeholder="Filter groups" aria-label="Filter groups"{% if groups.len() <= 12 %} hidden{% endif %} />
+  </div>
+  <div class="gchips" data-group-chips>
+    {% for g in groups.iter() %}
+      <span class="gchip{% if g.system %} gchip-system{% endif %}" data-group-name="{{ g.name.to_lowercase() }}"
+            title="{{ g.title() }}">
+        <a href="/admin/groups/{{ g.id }}">{{ g.name }}</a>
+        {% if g.is_all %}
+          <span class="gchip-tag">always</span>
+        {% else if g.is_own_role %}
+          <span class="gchip-tag">your role</span>
+        {% else %}
+          <button type="button" aria-label="Remove from {{ g.name }}"
+                  hx-post="/admin/users/{{ user_id }}/groups/{{ g.id }}/remove"
+                  hx-target="#user-groups" hx-swap="outerHTML"
+                  {{ g.confirm()|attr("hx-confirm") }}>&times;</button>
+        {% endif %}
+      </span>
+    {% endfor %}
+  </div>
+  <p class="small text-muted" data-group-none hidden>No groups match.</p>
+  <div class="gchips-more"><button class="linkish" type="button" data-group-more hidden></button></div>
+  {% if *own_role %}
+    <p class="form-text">You cannot remove this role from yourself.</p>
+  {% endif %}
+</div>
+{% endmacro %}
+{{ user_groups(user_id = user_id, groups = groups, own_role = own_role) }}

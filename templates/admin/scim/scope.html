@@ -1,0 +1,142 @@
+{% import "admin/scim/locked-note.html" as locked_note %}
+{% import "admin/scim/scope-group-fields.html" as scope_group_fields %}
+{% macro scope(view) %}
+<div id="scim-scope-region" data-sp-groups-url="{{ view.sp_groups_url() }}">
+  {% if view.locked %}
+    {{ locked_note::locked_note() }}
+  {% endif %}
+  <fieldset class="scim-gate"{{ view.locked|attr("disabled") }}>
+    <section class="card form-card">
+      <div class="card-header"><h3 class="card-title">Provisioning scope</h3><span class="section-meta">scim.scope</span></div>
+      <div class="card-body">
+        <p class="small text-muted m-0">Who is provisioned to this SP. Independent from sign-in access (<strong>Single sign-on &rarr; Access</strong>): scope controls which accounts exist in the SP, not who can sign in. Edits here are batched &mdash; nothing changes until you save and apply the impact.</p>
+        <form id="scim-scope-form" onsubmit="return false">
+          <div class="field">
+            <span class="form-label">Scope</span>
+            <div class="vstack" style="gap: var(--space-2)">
+              <label class="checkbox-row">
+                <input type="radio" name="scope" value="selected"{{ (!view.everyone)|attr("checked") }} />
+                <span>Selected groups and users</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="radio" name="scope" value="everyone"{{ view.everyone|attr("checked") }} />
+                <span>Everyone in this organization</span>
+              </label>
+            </div>
+          </div>
+          <p class="small text-muted m-0" data-scope-everyone-note hidden>
+            All {{ view.active_user_count }} active members are kept in sync: users are provisioned when they join and deprovisioned when they're deactivated. The groups below only decide which SCIM <code class="code-inline">/Groups</code> objects exist in the SP and under what name &mdash; each listed group goes there, as a new group or into the one picked from the list.
+          </p>
+          <div class="vstack gap-3" style="margin-top: var(--space-3)">
+            <div class="alert alert-info" data-sp-unlisted hidden>Couldn't list the groups in the SP &mdash; you can still type a name.</div>
+            <div>
+              <strong>Groups</strong>
+              <div class="table-responsive">
+              <table class="group-table scope-groups-table" style="margin-top: var(--space-2)">
+                <thead>
+                  <tr>
+                    <th>Group</th>
+                    <th>Members</th>
+                    <th data-scope-sync-col>Provisioning</th>
+                    <th>Group name in SP</th>
+                    <th class="row-actions">&nbsp;</th>
+                  </tr>
+                </thead>
+                <tbody data-scope-body="group">
+                  {% for g in view.groups.iter() %}
+                    <tr>
+                      <td><button class="table-row-link" type="button" hx-get="{{ view.base }}/groups/{{ g.group_id }}" hx-target="#scim-impact-modal" hx-swap="innerHTML" title="Show this group's members and how it is provisioned.">{{ g.name }}</button><input type="hidden" name="group_ids" value="{{ g.group_id }}" /></td>
+                      <td><span class="font-monospace text-body-tertiary" data-scope-members>{{ g.member_count }}</span></td>
+                      {{ scope_group_fields::scope_group_fields(g = g, base = view.base) }}
+                      <td class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-scope-remove aria-label="Remove from scope" title="Remove from scope">&times;</button></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+              </div>
+              {% if let Some(add_seed) = view.add_seed() %}
+                <div class="actions" style="margin-top: var(--space-2)"{{ view.candidate_groups.is_empty()|attr("data-scope-everyone-only") }}>
+                  <button class="btn btn-ghost btn-sm" type="button" data-scope-add="group">+ Add group</button>
+                </div>
+                <template data-scope-tpl="group">
+                  <tr>
+                    <td>
+                      <select class="form-select js-searchable" name="group_ids" data-scope-group-select
+                              data-placeholder="Search group…">
+                        {% for g in view.candidate_groups.iter() %}
+                          <option value="{{ g.group_id }}" data-members="{{ g.member_count }}">{{ g.name }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td><span class="font-monospace text-body-tertiary" data-scope-members>{{ add_seed.member_count }}</span></td>
+                    {{ scope_group_fields::scope_group_fields(g = add_seed, base = view.base) }}
+                    <td class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-scope-remove aria-label="Remove from scope" title="Remove from scope">&times;</button></td>
+                  </tr>
+                </template>
+              {% endif %}
+              <p class="small text-muted mt-1"><strong>Group+members</strong> also provisions the group; <strong>Members only</strong> sends just the users. In <strong>Group name in SP</strong>, pick an SP group or type a new name; IdP groups sharing one SP group pool their members.</p>
+            </div>
+            <div data-scope-selected-only>
+              <strong>Users</strong>
+              <p class="small text-muted m-0 mt-1">Provisioned in addition to the groups above.</p>
+              <div class="table-responsive">
+              <table class="group-table" style="margin-top: var(--space-2)">
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th class="row-actions">&nbsp;</th>
+                  </tr>
+                </thead>
+                <tbody data-scope-body="user">
+                  {% for u in view.users.iter() %}
+                    <tr>
+                      <td><a class="table-row-link" href="/admin/users/{{ u.id }}">{{ u.label }}</a><input type="hidden" name="user_ids" value="{{ u.id }}" /></td>
+                      <td class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-scope-remove aria-label="Remove from scope" title="Remove from scope">&times;</button></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+              </div>
+              {% if !view.candidate_users.is_empty() %}
+                <div class="actions" style="margin-top: var(--space-2)">
+                  <button class="btn btn-ghost btn-sm" type="button" data-scope-add="user">+ Add user</button>
+                </div>
+                <template data-scope-tpl="user">
+                  <tr>
+                    <td>
+                      <select class="form-select js-searchable" name="user_ids"
+                              data-placeholder="Search user…">
+                        {% for u in view.candidate_users.iter() %}
+                          <option value="{{ u.id }}">{{ u.label }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-scope-remove aria-label="Remove from scope" title="Remove from scope">&times;</button></td>
+                  </tr>
+                </template>
+              {% endif %}
+            </div>
+          </div>
+        </form>
+        <div class="cluster" style="margin-top: var(--space-3)">
+          <button class="btn btn-primary btn-sm" type="button"
+                  hx-post="{{ view.base }}/scope/preview" hx-include="#scim-scope-form"
+                  hx-target="#scim-impact-modal" hx-swap="innerHTML">Save changes&hellip;</button>
+          <button class="btn btn-ghost btn-sm" type="button"
+                  hx-get="{{ view.base }}/scope" hx-target="#scim-scope-region" hx-swap="outerHTML"
+                  hx-confirm="Discard the edits made here and go back to the saved scope?">Discard changes</button>
+          <span class="small text-muted">Shows the impact first; nothing is sent to the SP until you apply.</span>
+        </div>
+      </div>
+    </section>
+  </fieldset>
+  {# static/scim-scope.js is deferred on the full page and already loaded for an htmx swap. #}
+  <script>
+    (function (region) {
+      function init() { window.initScimScope(region); }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+    })(document.getElementById('scim-scope-region'));
+  </script>
+</div>
+{% endmacro %}
+{{ scope(view = view) }}

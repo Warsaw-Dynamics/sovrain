@@ -1,0 +1,101 @@
+{% import "admin/aliases.html" as aliases %}
+{% macro application_oidc_provider(provider) %}
+
+<p class="small text-muted m-0">
+  Read-only, and the same for every OIDC application here — one issuer, one key set.
+</p>
+<div class="table-responsive">
+<table class="map-table" style="margin-top: var(--space-3)">
+  <thead>
+    <tr>
+      <th>Endpoint</th>
+      <th>URL</th>
+      <th class="row-actions">&nbsp;</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <strong>Discovery URL</strong>
+        <div class="small text-muted">Everything below, plus the keys. Usually the only one you need.</div>
+        {{ aliases::aliases(names = "Well-known URL|Metadata URL|Configuration URL") }}
+      </td>
+      <td><code class="code-inline" style="word-break: break-all">{{ provider.discovery_url }}</code></td>
+      <td class="row-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ provider.discovery_url }}">Copy</button>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <strong>Issuer</strong>
+        <div class="small text-muted">Must match the <code class="code-inline">iss</code> claim. Differs per organization.</div>
+        {{ aliases::aliases(names = "Issuer URL|Authority|OIDC provider URL") }}
+      </td>
+      <td><code class="code-inline" style="word-break: break-all">{{ provider.issuer }}</code></td>
+      <td class="row-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ provider.issuer }}">Copy</button>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <strong>Authorization</strong>
+        <div class="small text-muted">Where sign-in starts.</div>
+      </td>
+      <td><code class="code-inline" style="word-break: break-all">{{ provider.authorization_endpoint }}</code></td>
+      <td class="row-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ provider.authorization_endpoint }}">Copy</button>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <strong>Token</strong>
+        <div class="small text-muted">Exchanges the code for tokens.</div>
+      </td>
+      <td><code class="code-inline" style="word-break: break-all">{{ provider.token_endpoint }}</code></td>
+      <td class="row-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ provider.token_endpoint }}">Copy</button>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <strong>Userinfo</strong>
+        <div class="small text-muted">Reads claims, with the access token.</div>
+        {{ aliases::aliases(names = "User info URL|Profile URL") }}
+      </td>
+      <td><code class="code-inline" style="word-break: break-all">{{ provider.userinfo_endpoint }}</code></td>
+      <td class="row-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ provider.userinfo_endpoint }}">Copy</button>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <strong>JWKS</strong>
+        <div class="small text-muted">Our public keys. Read them, never pin them.</div>
+      </td>
+      <td><code class="code-inline" style="word-break: break-all">{{ provider.jwks_uri }}</code></td>
+      <td class="row-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ provider.jwks_uri }}">Copy</button>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <strong>Sign-out</strong>
+        <div class="small text-muted">Where sign-out starts.</div>
+        {{ aliases::aliases(names = "End session endpoint|Logout URL") }}
+      </td>
+      <td><code class="code-inline" style="word-break: break-all">{{ provider.end_session_endpoint }}</code></td>
+      <td class="row-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ provider.end_session_endpoint }}">Copy</button>
+      </td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div class="actions" style="margin-top: var(--space-3)">
+  <a class="btn btn-secondary btn-sm" href="{{ provider.discovery_url|href }}" target="_blank" rel="noopener">Open discovery document</a>
+</div>
+<span class="form-text" style="display:block; margin-top: var(--space-3)">
+  The keys behind these endpoints are rotated on <a href="/admin/oidc">Signing keys</a>.
+</span>
+{% endmacro %}
+{{ application_oidc_provider(provider = provider) }}

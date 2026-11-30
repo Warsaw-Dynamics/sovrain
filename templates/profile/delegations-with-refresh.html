@@ -1,0 +1,4 @@
+{% import "profile/delegations-with-region.html" as delegations_with_region %}
+
+{{ delegations_with_region::delegations_with_region(panel = panel) }}
+<span class="badge badge-sm badge-counter" id="dlg-with-count" hx-swap-oob="true">{{ with_count }}</span>

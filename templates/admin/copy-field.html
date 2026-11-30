@@ -1,0 +1,9 @@
+{% import "partials/icon.html" as icon %}
+{# A read-only value in an input box with a copy button inside its right edge. #}
+{% macro copy_field(id, value, copy_label) %}
+
+<div class="copy-field">
+  <input class="form-control form-control-code" id="{{ id }}" type="text" value="{{ value }}" readonly />
+  <button class="copy-field-btn" type="button" data-copy-url="{{ value }}" aria-label="{{ copy_label }}" title="{{ copy_label }}">{{ icon::icon(name = "copy") }}</button>
+</div>
+{% endmacro %}

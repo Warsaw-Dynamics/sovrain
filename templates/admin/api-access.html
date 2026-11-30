@@ -1,0 +1,21 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "partials/api-grant-table.html" as api_grant_table %}
+{% call layout::layout(title = "API access", csrf_token = page.csrf_token, current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "api-access", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">API access</h1>
+          <p class="panel-lede">Every script or tool an admin has allowed to use the API. Revoking stops it at its next call.</p>
+        </div>
+      </div>
+      {% if grants.is_empty() %}
+        <p class="small text-muted">No API grants.</p>
+      {% else %}
+        {{ api_grant_table::api_grant_table(grants = grants, csrf_token = page.csrf_token, base = "/admin/api-access", show_owner = true) }}
+      {% endif %}
+    </main>
+  </div>
+{% endcall %}

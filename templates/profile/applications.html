@@ -1,0 +1,77 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% call layout::layout(
+    title = "Applications",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "applications", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Applications</h1>
+        <p class="profile-shell-subtitle">
+          Applications you have allowed to sign you in, and what each may read about you.
+        </p>
+      </header>
+
+      {% if connections.is_empty() %}
+        <section class="card card-body">
+          <p class="small text-muted m-0">
+            Nothing yet. An application appears here once you allow it to read something about you.
+          </p>
+        </section>
+      {% else %}
+        <section>
+          <div class="table-responsive table-card">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Application</th>
+                <th>May read</th>
+                <th>Allowed on</th>
+                <th>Signed in</th>
+                <th class="text-end text-nowrap"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in connections %}
+                <tr>
+                  <td>{{ c.application_name }}</td>
+                  <td>
+                    {% for released in c.released_list() %}
+                      <code class="code-inline">{{ released }}</code>
+                    {% endfor %}
+                  </td>
+                  <td>
+                    {% if let Some(granted_at) = c.granted_at %}
+                      <time datetime="{{ granted_at }}" data-time="date">{{ granted_at }}</time>
+                    {% else %}
+                      not asked
+                    {% endif %}
+                  </td>
+                  <td>{% if c.is_signed_in() %}yes{% else %}no{% endif %}</td>
+                  <td class="text-end text-nowrap">
+                    <form method="post" action="/profile/applications/{{ c.application_id }}/disconnect">
+                      <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+                      <button type="submit" class="btn btn-secondary btn-sm">Disconnect</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          </div>
+
+          <p class="small text-muted">
+            Disconnecting takes back what you allowed and signs you out of that application everywhere.
+            It has to ask again the next time you use it. Where it says <strong>not asked</strong>, only
+            the sign-out applies: that application never needed your permission and will not be stopped
+            from signing you in again.
+          </p>
+        </section>
+      {% endif %}
+    </div>
+  </main>
+{% endcall %}

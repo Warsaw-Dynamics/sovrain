@@ -1,0 +1,19 @@
+{% macro mail_log_row(row) %}
+
+<tr class="mail-log-row">
+  <td class="mail-log-main">
+    <strong class="mail-log-subject">{{ row.subject }}</strong>
+    {% if !row.snippet.is_empty() %}
+      <span class="mail-log-snippet"> — {{ row.snippet }}</span>
+    {% endif %}
+  </td>
+  <td class="mail-log-meta">
+    <div class="mail-log-meta-inner">
+      <span class="mail-log-type" title="{{ row.type_tooltip }}">{{ row.type_number }}</span>
+      <span class="badge {{ row.status_badge_class }} mail-log-status" title="{{ row.status_label }}">{{ row.status_number }}</span>
+      <time class="mail-log-time" datetime="{{ row.sent_at_iso }}" title="{{ row.sent_at_tooltip }}">{{ row.sent_at_short }}</time>
+    </div>
+  </td>
+</tr>
+{% endmacro %}
+{{ mail_log_row(row = row) }}

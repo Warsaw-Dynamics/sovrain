@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ page.chrome.title("Signing out…") }}</title></head>
+<body onload="document.forms[0].submit()">
+  <form method="post" action="{{ destination }}">
+    <input type="hidden" name="SAMLRequest" value="{{ saml_request }}">
+    {% if let Some(relay_state) = relay_state %}
+      <input type="hidden" name="RelayState" value="{{ relay_state }}">
+    {% endif %}
+    <noscript><button type="submit">Continue</button></noscript>
+  </form>
+</body>
+</html>

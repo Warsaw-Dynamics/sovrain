@@ -1,0 +1,64 @@
+[package]
+name = "idp"
+version = "1.0.0-rc.2"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+license = "BUSL-1.1"
+description = "Sovrain identity provider: SAML IdP, OIDC OP, SCIM client, MFA; one SQLite file per organization."
+
+[dependencies]
+anyhow = "1.0.104"
+# Password KDF of the vault and the registration proof of work; aws-lc-rs has none of the three password KDFs.
+argon2 = "0.6.0"
+# Templates compiled into the binary, one per JTE file of the Java module.
+askama = "0.16.1"
+# The only source of crypto primitives: AES-GCM, HMAC, SHA-2, RSA/ECDSA/Ed25519, random bytes.
+aws-lc-rs = "1.19.0"
+axum = { version = "0.8.9", features = ["macros", "multipart"] }
+# In-process TLS listener (tls.rs) next to the plain one, as Java's AcmeTlsFilter.
+axum-server = { version = "0.8.0", features = ["tls-rustls-no-provider"] }
+base64 = "0.23.1"
+# Password hashes are bcrypt `$2a$` cost 12, as Java wrote them.
+bcrypt = "0.19.3"
+# Raw DEFLATE of the SAML HTTP-Redirect binding (inflate with an output cap); aws-lc-rs has no compression.
+miniz_oxide = "0.9.1"
+# Decodes uploaded profile photos and writes the 256 px JPEG avatar; JPEG and PNG only.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+# IANA time zones for a user's `timezone` (Java ZoneId): greeting, dates; also formats the 9-digit timestamps.
+# Frame type of a streamed response body (vault blob download); already in the tree through axum.
+http-body = "1.1.0"
+# The timer hyper needs before it enforces a header-read timeout on a listener; already in the tree through
+# axum and axum-server.
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio", "server-auto", "http1", "http2"] }
+jiff = { version = "0.2", default-features = false, features = ["std", "tzdb-bundle-always"] }
+lettre = { version = "0.11.23", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "form", "query"] }
+# The QR code an authenticator app scans (Java used the same library, io.nayuki:qrcodegen); no dependencies.
+qrcodegen = "1.8.0"
+# functions: the SQL fold() the Java FoldPlugin registers on every connection.
+rusqlite = { version = "0.41.1", features = ["bundled", "functions"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+# Backup codes are scrypt fingerprints (Java BackupCodeHash).
+scrypt = { version = "0.12.0", default-features = false }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "time", "fs", "signal", "net"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+# NFKD accent folding of organization slugs (Java Normalizer in Slugs.normalize).
+unicode-normalization = "0.1.26"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+# The fake SMTP relay of tests/smtp.rs speaks implicit TLS; already in the tree through lettre and axum-server.
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs"] }
+
+[features]
+platform = []
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

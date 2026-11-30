@@ -1,0 +1,68 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Approve device", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">{{ view.client_name }} is asking for access</h1>
+        <p class="login-subtitle">Code {{ view.user_code }}</p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <dl class="device-request">
+        <dt>Requested from</dt><dd>{{ view.request_ip }}</dd>
+        <dt>Program</dt><dd><code>{{ view.request_user_agent }}</code></dd>
+        <dt>When</dt><dd>{{ view.requested_ago }}</dd>
+      </dl>
+      <p class="device-warning">If you didn't start this from your own terminal, deny it.</p>
+
+      {% if view.admin %}
+        <form class="form" method="post" action="/device/{{ view.id }}/approve">
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+          <input type="hidden" name="code" value="{{ view.user_code }}" />
+          <div class="scope-list">
+            {% if !view.requested_some %}
+              <label class="scope scope-all">
+                <input type="checkbox" name="selection" value="ALL" />
+                <span>Select all</span>
+              </label>
+            {% endif %}
+            {% for choice in view.choices %}
+              {% if choice.starts_area %}
+                <h2 class="scope-area">{{ choice.area }}</h2>
+              {% endif %}
+              <label class="scope {% if choice.dangerous %}scope-danger{% endif %}">
+                <input type="checkbox" name="scope" value="{{ choice.value }}"{{ choice.checked|attr("checked") }} />
+                <span class="scope-name">{{ choice.value }}</span>
+                {% if choice.value == "apps:write" %}
+                  <small>can read and rotate app secrets</small>
+                {% else if choice.dangerous %}
+                  <small>cannot be undone</small>
+                {% endif %}
+              </label>
+            {% endfor %}
+          </div>
+          {% if let Some(error) = error %}
+            <span class="invalid-feedback d-block">{{ error }}</span>
+          {% endif %}
+          {# Approve comes first so Enter approves; Deny submits the separate form below. #}
+          <div class="actions actions-reverse">
+            <button class="btn btn-primary" type="submit">Approve</button>
+            <button class="btn btn-ghost" type="submit" form="device-deny">Deny</button>
+          </div>
+        </form>
+      {% else %}
+        <p class="invalid-feedback d-block">Your account has no API access in this organization. Ask an administrator.</p>
+      {% endif %}
+
+      <form id="device-deny" class="{% if view.admin %}device-deny{% else %}actions{% endif %}" method="post"
+            action="/device/{{ view.id }}/deny">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        <input type="hidden" name="code" value="{{ view.user_code }}" />
+        {% if !view.admin %}
+          <button class="btn btn-secondary" type="submit">Deny</button>
+        {% endif %}
+      </form>
+    </section>
+  </div>
+{% endcall %}

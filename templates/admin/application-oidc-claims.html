@@ -1,0 +1,71 @@
+{% import "admin/add-panel.html" as add_panel %}
+{% import "partials/icon.html" as icon %}
+{% macro application_oidc_claims(application_id, mappings, available_source_attributes) %}
+{% let base = "/admin/applications/" ~ application_id %}
+<div id="oidc-claims-region">
+  <p class="small text-muted m-0">
+    Releases an attribute from your organization under a claim name this application reads. The scope
+    decides when it is sent, so consent still governs it.
+  </p>
+  <div class="table-responsive">
+  <table class="map-table" style="margin-top: var(--space-3)">
+    <thead>
+      <tr>
+        <th>User attribute</th>
+        <th class="map-arrow">&nbsp;</th>
+        <th>Claim name</th>
+        <th>Sent with</th>
+        <th class="row-actions">&nbsp;</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in mappings.iter() %}
+        <tr>
+          <td><span class="font-monospace">{{ m.source_attribute }}</span></td>
+          <td class="map-arrow">&rarr;</td>
+          <td><span class="font-monospace">{{ m.claim_name }}</span></td>
+          <td><code class="code-inline">{{ m.scope }}</code></td>
+          <td class="row-actions">
+            <button class="btn btn-ghost btn-sm" type="button"
+                    hx-post="{{ base }}/oidc/claims/{{ m.id }}/remove"
+                    hx-target="#oidc-claims-region"
+                    hx-swap="outerHTML">&times;</button>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% let fields %}
+        <div class="field">
+          <label class="form-label" for="claim-new-source">User attribute</label>
+          <select class="form-select form-control-code" id="claim-new-source" name="source">
+            {% for a in available_source_attributes.iter() %}
+              <option value="{{ a }}">{{ a }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <span class="map-arrow">{{ icon::icon(name = "arrow-right") }}</span>
+        <div class="field">
+          <label class="form-label" for="claim-new-name">Claim name</label>
+          <input class="form-control form-control-code" id="claim-new-name" type="text" name="claim_name" placeholder="employee_number" />
+        </div>
+        <div class="field">
+          <label class="form-label" for="claim-new-scope">Sent with</label>
+          <select class="form-select form-control-code" id="claim-new-scope" name="scope">
+            {% for s in crate::web::admin::applications_oidc::CONSENTABLE_SCOPES %}
+              <option value="{{ s }}">{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+  {% endlet %}
+  {{ add_panel::add_panel(
+      label = "Add claim",
+      title = Some("New claim"),
+      form_id = "add-claim-form",
+      post = base ~ "/oidc/claims",
+      target = "#oidc-claims-region",
+      fields = fields) }}
+</div>
+{% endmacro %}
+{{ application_oidc_claims(application_id = application_id, mappings = mappings, available_source_attributes = available_source_attributes) }}

@@ -1,0 +1,24 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Set up two-step sign-in", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Set up two-step sign-in again</h1>
+        <p class="login-subtitle">Start with an authenticator app. You can add more methods on the Security page later.</p>
+      </div>
+    </header>
+
+    {% if let Some(code_error) = code_error %}
+      <div class="alert alert-danger" role="alert">{{ code_error }}</div>
+    {% endif %}
+
+    <section class="card card-body">
+      <form class="vstack gap-3" method="post" action="/login/recover/begin">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        <input type="hidden" name="token" value="{{ token }}" />
+        <p class="small text-muted m-0">Your old methods keep working until the new one is on.</p>
+        <button class="btn btn-primary w-100" type="submit">Continue</button>
+      </form>
+    </section>
+  </div>
+{% endcall %}

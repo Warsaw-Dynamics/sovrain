@@ -1,0 +1,22 @@
+{% macro impact_ops(preview) %}
+{% if preview.queued > 0 %}
+  <p>Applying queues these operations (they run after the 3-minute cancel window):</p>
+  <ul class="modal-list">
+    {% if preview.user_creates > 0 %}<li><strong>{{ preview.user_creates }}</strong> user(s) created</li>{% endif %}
+    {% if preview.user_updates > 0 %}<li><strong>{{ preview.user_updates }}</strong> user(s) updated</li>{% endif %}
+    {% if preview.user_deactivates > 0 %}<li><strong>{{ preview.user_deactivates }}</strong> user(s) deactivated</li>{% endif %}
+    {% if preview.user_deletes > 0 %}<li><strong>{{ preview.user_deletes }}</strong> user(s) deleted</li>{% endif %}
+    {% if preview.group_creates > 0 %}<li><strong>{{ preview.group_creates }}</strong> group(s) created</li>{% endif %}
+    {% if preview.group_updates > 0 %}<li><strong>{{ preview.group_updates }}</strong> group(s) updated</li>{% endif %}
+    {% if preview.group_deletes > 0 %}<li><strong>{{ preview.group_deletes }}</strong> group(s) deleted</li>{% endif %}
+  </ul>
+{% endif %}
+{% if !preview.skip_reasons.is_empty() %}
+  <p class="small text-muted mt-1">Recorded as skipped, nothing sent:</p>
+  <ul class="modal-list small text-muted">
+    {% for reason in preview.skip_reasons.iter() %}
+      <li>{{ reason }}</li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% endmacro %}

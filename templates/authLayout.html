@@ -1,0 +1,46 @@
+{% import "partials/brand-head.html" as brand_head %}
+{% import "partials/analytics.html" as analytics %}
+{% import "partials/brand-mark.html" as brand_mark %}
+{% import "partials/banner.html" as banner %}
+{% macro auth_layout(title, csrf_token: str = "") %}
+{% let chrome = page.chrome %}
+{% let quote = page.quote %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ chrome.title(title) }}</title>
+    <link rel="stylesheet" href="/webjars/idp-theme/2.0.0/theme.css" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script defer src="/webjars/idp-theme/2.0.0/tom-select/tom-select.complete.min.js"></script>
+    <script defer src="/webjars/idp-theme/2.0.0/searchable-select.js"></script>
+    {{ brand_head::brand_head(chrome = chrome) }}
+    {{ analytics::analytics(chrome = chrome) }}
+    <script defer src="/webjars/htmx.org/4.0.0-beta2/dist/htmx.min.js"></script>
+    {% if chrome.banner.is_some() %}<script defer src="/toast.js"></script>{% endif %}
+  </head>
+  <body{{ crate::web::page::hx_headers(csrf_token)|attr("hx-headers:inherited") }}>
+    {% if let Some(bar) = chrome.banner %}{{ banner::banner(bar = bar, csrf_token = csrf_token) }}{% endif %}
+    <div class="auth-split">
+      <aside class="auth-split-brand bg-mix" data-bg="mix" aria-hidden="true">
+        <span class="bg-aurora-blob bg-aurora-blob-1"></span>
+        <span class="bg-aurora-blob bg-aurora-blob-2"></span>
+        <span class="bg-aurora-blob bg-aurora-blob-3"></span>
+        <div class="auth-split-brand-inner">
+          {{ brand_mark::brand_mark(chrome = chrome, modifier = "wordmark-lg") }}
+          <blockquote class="auth-split-quote">
+            <p>&ldquo;{{ quote.text }}&rdquo;</p>
+            <span class="auth-split-quote-cite">&mdash; {{ quote.author }}</span>
+          </blockquote>
+          <span class="auth-split-meta">self-hosted identity</span>
+        </div>
+      </aside>
+      <main class="auth-split-form">
+        {{ caller() }}
+      </main>
+    </div>
+    <script src="/webjars/idp-theme/2.0.0/bg-mix.js"></script>
+  </body>
+</html>
+{% endmacro %}

@@ -1,0 +1,4 @@
+{% import "admin/application-oidc-client.html" as application_oidc_client %}
+{% import "admin/application-oidc-settings.html" as application_oidc_settings %}
+{{ application_oidc_client::application_oidc_client(client = client, new_secret = new_secret.as_deref()) }}
+{{ application_oidc_settings::application_oidc_settings(client = client, scope_releases = scope_releases, out_of_band = true) }}

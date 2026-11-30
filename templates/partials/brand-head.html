@@ -1,0 +1,17 @@
+{% macro brand_head(chrome) %}
+
+{% let b = chrome.branding %}
+{% if chrome.is_custom() %}
+  {# |safe is safe here: HexColor admits only #rrggbb, checked on save and on backup import. #}
+  <style>
+    :root, [data-bs-theme="light"] { --brand-header-bg: {{ b.light.header_bg.value()|safe }}; --brand-header-fg: {{ b.light.header_fg.value()|safe }}; }
+    [data-bs-theme="dark"] { --brand-header-bg: {{ b.dark.header_bg.value()|safe }}; --brand-header-fg: {{ b.dark.header_fg.value()|safe }}; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-bs-theme]) { --brand-header-bg: {{ b.dark.header_bg.value()|safe }}; --brand-header-fg: {{ b.dark.header_fg.value()|safe }}; }
+    }
+  </style>
+{% endif %}
+{% for theme in crate::web::page::Theme::ALL %}
+  <link rel="icon" href="{{ chrome.favicon_url(theme) }}" media="(prefers-color-scheme: {{ theme.slug() }})" />
+{% endfor %}
+{% endmacro %}

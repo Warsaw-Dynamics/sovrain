@@ -1,0 +1,30 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Reset password", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Reset your password</h1>
+        <p class="login-subtitle">We'll send a link to the email on your account.</p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <form class="form" method="post" action="/login/reset">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+        <div class="field">
+          <label class="form-label" for="identifier">Email or login name</label>
+          <input class="form-control" id="identifier" name="identifier" type="text" maxlength="254"
+                 autocomplete="username" autofocus required />
+          {% if let Some(identifier_error) = identifier_error %}
+            <span class="invalid-feedback d-block">{{ identifier_error }}</span>
+          {% endif %}
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Send link</button>
+      </form>
+    </section>
+
+    <div class="footer-links">
+      <a href="/login">Back to sign in</a>
+    </div>
+  </div>
+{% endcall %}

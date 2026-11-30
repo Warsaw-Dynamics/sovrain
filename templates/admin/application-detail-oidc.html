@@ -1,0 +1,210 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/save-indicator.html" as save_indicator %}
+{% import "admin/application-oidc-redirects.html" as application_oidc_redirects %}
+{% import "admin/application-oidc-client.html" as application_oidc_client %}
+{% import "admin/application-oidc-provider.html" as application_oidc_provider %}
+{% import "admin/application-oidc-settings.html" as application_oidc_settings %}
+{% import "admin/application-oidc-claims.html" as application_oidc_claims %}
+{% import "admin/application-oidc-signout.html" as application_oidc_signout %}
+{% import "admin/application-two-step.html" as application_two_step %}
+{% import "admin/application-group-access.html" as application_group_access %}
+{% import "admin/application-oidc-activity.html" as application_oidc_activity %}
+{% call layout::layout(title = view.app.name ~ " · Applications", csrf_token = page.csrf_token, current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "applications", apps = Some(page.nav.apps), current_app_id = view.app.id, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main admin-main-detail">
+
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/admin/applications">applications</a></li>
+        <li class="breadcrumb-item active">{{ view.app.slug }}</li>
+      </ol>
+
+      {% let app = view.app %}
+      {% let base = "/admin/applications/" ~ app.id %}
+      {% let active = app.is_active() %}
+
+      <header class="page-header">
+        <div class="page-header-top">
+          <span class="app-icon app-icon-lg" aria-hidden="true">{{ view.monogram() }}</span>
+          <div class="page-header-text">
+            <h1 class="page-header-title">
+              {{ app.name }}
+              {% if active %}<span class="badge text-bg-success">active</span>
+              {% else %}<span class="badge text-bg-warning">disabled</span>{% endif %}
+            </h1>
+            <div class="page-header-meta">
+              <span>OpenID Connect</span>
+              <span class="page-header-sep" aria-hidden="true">&bull;</span>
+              <code class="code-inline" title="Client ID">{{ view.client.client_id }}</code>
+            </div>
+          </div>
+          <div class="page-header-actions">
+            {% if active %}
+              <form method="post" action="{{ base }}/disable"><input type="hidden" name="csrf" value="{{ page.csrf_token }}" /><button class="btn btn-secondary" type="submit">Disable</button></form>
+            {% else %}
+              <form method="post" action="{{ base }}/enable"><input type="hidden" name="csrf" value="{{ page.csrf_token }}" /><button class="btn btn-secondary" type="submit">Enable</button></form>
+            {% endif %}
+          </div>
+        </div>
+      </header>
+
+      <nav class="app-tabs" aria-label="Application sections">
+        <ul class="nav nav-tabs" data-app-tabs>
+          <li><button class="nav-link" type="button" data-tab="identity" aria-selected="true">App identity</button></li>
+          <li><button class="nav-link" type="button" data-tab="rp">Relying Party (RP)</button></li>
+          <li><button class="nav-link" type="button" data-tab="claims">Claims</button></li>
+          <li><button class="nav-link" type="button" data-tab="signout">Sign-out</button></li>
+          <li><button class="nav-link" type="button" data-tab="access">Access &amp; diagnostics</button></li>
+          <li><button class="nav-link nav-link-danger" type="button" data-tab="danger">Danger zone</button></li>
+        </ul>
+      </nav>
+
+      {# ===== App identity ===== #}
+      <section class="form-group" data-tab-panel="identity">
+        <section class="card form-card">
+          <div class="card-header"><h3 class="card-title">App identity</h3><span class="section-meta">app.identity</span></div>
+          <div class="card-body">
+            <form class="form">
+              <div class="grid-2">
+                <div class="field" data-save-scope>
+                  <label class="form-label" for="a-name">Application name {{ save_indicator::save_indicator() }}</label>
+                  <input class="form-control" id="a-name" name="name" type="text" value="{{ app.name }}"
+                         hx-post="{{ base }}" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none" />
+                  <span class="form-text">Shown to members on the app launcher.</span>
+                </div>
+                <div class="field" data-save-scope>
+                  <label class="form-label" for="a-slug">Slug {{ save_indicator::save_indicator() }}</label>
+                  <input class="form-control form-control-code" id="a-slug" name="slug" type="text" value="{{ app.slug }}"
+                         hx-post="{{ base }}" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none" />
+                </div>
+              </div>
+              <div class="field" data-save-scope>
+                <label class="form-label" for="a-desc">Description {{ save_indicator::save_indicator() }}</label>
+                <textarea class="form-control" id="a-desc" name="description"
+                          hx-post="{{ base }}" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none">{% if let Some(description) = app.description %}{{ description }}{% endif %}</textarea>
+              </div>
+            </form>
+            <div class="sub-block">
+              <div class="field" data-save-scope>
+                <label class="form-label" for="a-launcher-url">App launcher URL {{ save_indicator::save_indicator() }}</label>
+                <input class="form-control form-control-code" id="a-launcher-url" name="launcher_url" type="url"{{ app.launcher_url|attr("value") }} placeholder="https://app.example.com"
+                       hx-post="{{ base }}/launcher" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none" />
+                <span class="form-text">
+                  Where the launcher tile sends the user. OpenID Connect sign-in always starts at the
+                  application, so without this the app has no tile.
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      {# ===== Relying Party ===== #}
+      <section class="form-group" data-tab-panel="rp" hidden>
+        <section class="card form-card">
+          <div class="card-header"><h3 class="card-title">Redirect URIs</h3><span class="section-meta">oidc.redirects</span></div>
+          <div class="card-body">
+            {{ application_oidc_redirects::application_oidc_redirects(application_id = app.id, redirect_uris = view.redirect_uris) }}
+          </div>
+        </section>
+        <section class="card form-card">
+          <div class="card-header"><h3 class="card-title">Client registration</h3><span class="section-meta">oidc.client</span></div>
+          <div class="card-body">
+            {{ application_oidc_client::application_oidc_client(client = view.client) }}
+          </div>
+        </section>
+        <section class="card form-card">
+          <div class="card-header"><h3 class="card-title">Our endpoints</h3><span class="section-meta">oidc.provider</span></div>
+          <div class="card-body">
+            {{ application_oidc_provider::application_oidc_provider(provider = view.provider) }}
+          </div>
+        </section>
+        <section class="card form-card">
+          <div class="card-header"><h3 class="card-title">Scopes &amp; options</h3><span class="section-meta">oidc.settings</span></div>
+          <div class="card-body">
+            {{ application_oidc_settings::application_oidc_settings(client = view.client, scope_releases = view.scope_releases) }}
+          </div>
+        </section>
+      </section>
+
+      {# ===== Claims ===== #}
+      <section class="form-group" data-tab-panel="claims" hidden>
+        <section class="card form-card">
+          <div class="card-header"><h3 class="card-title">Claim mapping</h3><span class="section-meta">oidc.claims</span></div>
+          <div class="card-body">
+            {{ application_oidc_claims::application_oidc_claims(application_id = app.id, mappings = view.claim_mappings, available_source_attributes = view.available_source_attributes) }}
+          </div>
+        </section>
+      </section>
+
+      {# ===== Sign-out ===== #}
+      <section class="form-group" data-tab-panel="signout" hidden>
+        <section class="card form-card">
+          <div class="card-header"><h3 class="card-title">Sign-out</h3><span class="section-meta">oidc.logout</span></div>
+          <div class="card-body">
+            {{ application_oidc_signout::application_oidc_signout(application_id = app.id, client = view.client, post_logout_uris = view.post_logout_uris) }}
+          </div>
+        </section>
+        <div class="alert alert-info">
+          Signing out is one event, not one per application: whichever application asks — or whenever the
+          user signs out here — every session from that sign-in ends, SAML applications included.
+        </div>
+      </section>
+
+      {# ===== Access ===== #}
+      <section class="form-group" data-tab-panel="access" hidden>
+        {{ application_two_step::application_two_step(app = app) }}
+        <section class="card form-card">
+          <div class="card-header"><h3 class="card-title">Group access</h3><span class="section-meta">app.groups</span></div>
+          <div class="card-body">
+            {{ application_group_access::application_group_access(application_id = app.id, rows = view.group_access, assignable_groups = view.assignable_groups) }}
+          </div>
+        </section>
+        <section class="card form-card">
+          <div class="card-header"><h3 class="card-title">Diagnostics &amp; activity</h3><span class="section-meta">oidc.activity</span></div>
+          <div class="card-body">
+            {{ application_oidc_activity::application_oidc_activity(application_id = app.id, events = view.recent_activity, consent_count = view.consent_count) }}
+          </div>
+        </section>
+      </section>
+
+      {# ===== Danger zone ===== #}
+      <section class="danger" data-tab-panel="danger" hidden>
+        <h2 class="danger-title">Danger zone</h2>
+        <div class="danger-row">
+          <div><strong>Delete application</strong><div class="danger-desc">Permanently remove this application and its group access from this organization.</div></div>
+          <form method="post" action="{{ base }}/delete"><input type="hidden" name="csrf" value="{{ page.csrf_token }}" /><button class="btn btn-danger btn-sm" type="submit">Delete application</button></form>
+        </div>
+      </section>
+
+      <script>
+        (function () {
+          var panels = document.querySelectorAll('[data-tab-panel]');
+          var ids = Array.prototype.map.call(panels, function (p) { return p.getAttribute('data-tab-panel'); });
+          function currentTabFromHash() {
+            var raw = (location.hash || '').replace(/^#/, '');
+            return ids.indexOf(raw) >= 0 ? raw : 'identity';
+          }
+          function activate(name) {
+            panels.forEach(function (p) {
+              p.hidden = p.getAttribute('data-tab-panel') !== name;
+            });
+            document.querySelectorAll('[data-app-tabs] [data-tab]').forEach(function (t) {
+              t.setAttribute('aria-selected', String(t.dataset.tab === name));
+            });
+            document.querySelectorAll('[data-app-subnav] [data-tab]').forEach(function (a) {
+              if (a.dataset.tab === name) { a.setAttribute('aria-current', 'page'); }
+              else { a.removeAttribute('aria-current'); }
+            });
+          }
+          document.querySelectorAll('[data-app-tabs] [data-tab]').forEach(function (t) {
+            t.addEventListener('click', function () { location.hash = t.dataset.tab; });
+          });
+          window.addEventListener('hashchange', function () { activate(currentTabFromHash()); });
+          activate(currentTabFromHash());
+        })();
+      </script>
+    </main>
+  </div>
+{% endcall %}

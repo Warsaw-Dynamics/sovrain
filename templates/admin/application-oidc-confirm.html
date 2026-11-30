@@ -1,0 +1,34 @@
+{% let base = "/admin/applications/" ~ application_id %}
+<div id="oidc-client-region" class="form">
+  {% if action == "secret" %}
+    <h3 class="card-title">Generate a new client secret?</h3>
+    <p class="small text-body-secondary m-0">
+      The current secret stops working the moment the new one exists, and the application cannot sign
+      anyone in until you paste the replacement into its configuration.
+    </p>
+    <div class="actions">
+      <button class="btn btn-ghost btn-sm" type="button"
+              hx-get="{{ base }}/oidc/client" hx-target="#oidc-client-region" hx-swap="outerHTML">Cancel</button>
+      <button class="btn btn-danger btn-sm" type="button"
+              hx-post="{{ base }}/oidc/secret" hx-target="#oidc-client-region"
+              hx-swap="outerHTML">Generate new secret</button>
+    </div>
+  {% else %}
+    <h3 class="card-title">Switch this client to {{ pending_type }}?</h3>
+    <p class="small text-body-secondary m-0">
+      The current secret is discarded and stops working immediately.
+      {% if pending_type == "PUBLIC" %}
+        A public client has none — it proves itself with PKCE alone.
+      {% else %}
+        You will need to generate a new one before the application can authenticate.
+      {% endif %}
+    </p>
+    <div class="actions">
+      <button class="btn btn-ghost btn-sm" type="button"
+              hx-get="{{ base }}/oidc/client" hx-target="#oidc-client-region" hx-swap="outerHTML">Cancel</button>
+      <button class="btn btn-danger btn-sm" type="button"
+              hx-post="{{ base }}/oidc/type?client_type={{ pending_type }}"
+              hx-target="#oidc-client-region" hx-swap="outerHTML">Switch to {{ pending_type }}</button>
+    </div>
+  {% endif %}
+</div>

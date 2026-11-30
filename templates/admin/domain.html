@@ -1,0 +1,19 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/domain-region.html" as domain_region %}
+{% call layout::layout(title = "Custom domain", csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "domain", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Custom domain</h1>
+          <p class="panel-lede">Serve sign-in from a domain your organization owns. Once activated it becomes your organization's identity: the OIDC issuer and SAML entity IDs name it.</p>
+        </div>
+      </div>
+      {{ domain_region::domain_region(view = view) }}
+    </main>
+  </div>
+  <script defer src="/custom-domain.js"></script>
+{% endcall %}

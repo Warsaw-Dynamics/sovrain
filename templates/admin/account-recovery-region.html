@@ -1,0 +1,108 @@
+{% import "admin/save-indicator.html" as save_indicator %}
+{% import "admin/recovery-switch.html" as recovery_switch %}
+{% macro account_recovery_region(policy, csrf_token: str = "", oob: bool = false, unsaved: bool = false) %}
+
+<form id="account-recovery-region" class="vstack gap-3" method="post" action="/admin/account-recovery">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+  {# Back from the sign-in a stale autosave asked for. Any save hides it again. #}
+  <div id="recovery-unsaved" class="alert alert-warning" role="status"{% if !*unsaved %} hidden{% endif %}{% if *oob %} hx-swap-oob="true"{% endif %}>
+    Signed in again. The settings below are not saved yet.
+    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+  </div>
+
+  <section class="card form-card">
+    <div class="card-header">
+      <h2 class="card-title">Forgotten password</h2>
+      <span class="section-meta">password_reset</span>
+    </div>
+    <div class="card-body">
+      <div class="toggle-list">
+        {{ recovery_switch::recovery_switch(policy = policy, key = "PASSWORD_RESET", oob = oob,
+            name = "Let users reset their password by email",
+            desc = "A single-use link goes to the account's verified email. Accounts without one are reset by an administrator.") }}
+        {{ recovery_switch::recovery_switch(policy = policy, key = "RESET_REQUIRES_SECOND_FACTOR", oob = oob,
+            name = "Ask for the second factor during the reset",
+            desc = "Accounts with two-step sign-in complete it after opening the link (authenticator code, backup code or any other method they have), before they choose a new password.",
+            warning = Some("Off: a mailbox alone can change the password and lock the user out. Two-step sign-in still stops them from signing in, and resetting it then needs an administrator.")) }}
+        <div class="toggle-list-row" data-save-scope>
+          <div class="toggle-list-main">
+            <span class="toggle-list-name">Link expires after {{ save_indicator::save_indicator() }}</span>
+            <span class="toggle-list-desc">Sending a new link cancels the previous one.</span>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="Link expires after">
+            {% for minutes in [15, 30, 60] %}
+              <label class="segmented-item"><input type="radio" name="reset_link_minutes" value="{{ minutes }}"{% if policy.ttl_is(minutes) %} checked{% endif %}
+                     hx-post="/admin/account-recovery" hx-trigger="change" hx-include="closest form" hx-swap="none"
+                     hx-sync="closest form:queue last" /><span data-label="{{ minutes }} min">{{ minutes }} min</span></label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card form-card">
+    <div class="card-header">
+      <h2 class="card-title">Lost two-step sign-in</h2>
+      <span class="section-meta">mfa_recovery</span>
+    </div>
+    <div class="card-body">
+      <p class="small text-muted m-0">Any method that still works signs the user in as usual. This is for when <strong>none</strong> of them work: no authenticator, no backup code left, nothing else they added.</p>
+      <div class="toggle-list">
+        {{ recovery_switch::recovery_switch(policy = policy, key = "EMAIL_TWO_STEP_RESET", oob = oob,
+            name = "Email as a backup factor",
+            desc = "A user who still knows their password and has a verified email can reset two-step sign-in: password, then a link from the email, then they set it up again.") }}
+        {{ recovery_switch::recovery_switch(policy = policy, key = "NOTIFY_ADMINS", oob = oob,
+            name = "Email administrators when it happens",
+            desc = "Every replacement is in the security log either way.") }}
+      </div>
+      <div class="alert alert-warning">If a user has forgotten their password <strong>and</strong> cannot use any two-step method, only an administrator can let them back in. An email link on its own is not enough to prove who they are.</div>
+    </div>
+  </section>
+
+  <section class="card form-card">
+    <div class="card-header">
+      <h2 class="card-title">After a reset</h2>
+      <span class="section-meta">after_reset</span>
+    </div>
+    <div class="card-body">
+      <div class="toggle-list">
+        {{ recovery_switch::recovery_switch(policy = policy, key = "END_OTHER_SESSIONS", oob = oob,
+            name = "End the account's other sessions",
+            desc = "Signs out every other browser and revokes refresh tokens, the same as enrolling or removing a factor does today.",
+            warning = Some("Off: whoever was signed in before the reset stays signed in, including someone who took over the account.")) }}
+        {{ recovery_switch::recovery_switch(policy = policy, key = "NOTIFY_USER", oob = oob,
+            name = "Email the user",
+            desc = "\"Your password was changed\" or \"Your two-step sign-in was reset\", with a way to report it if it was not them.") }}
+      </div>
+    </div>
+  </section>
+
+  <section class="card form-card">
+    <div class="card-header">
+      <h2 class="card-title">Who can do what</h2>
+      <span class="section-meta">preview</span>
+    </div>
+    <div class="card-body">
+      <div id="recovery-matrix"{% if *oob %} hx-swap-oob="true"{% endif %} style="overflow-x: auto">
+        <table class="table table-compact">
+          <thead>
+            <tr><th>Account has</th><th>Forgot password</th><th>Lost two-step sign-in</th><th>Lost both</th></tr>
+          </thead>
+          <tbody>
+            {% for row in policy.matrix.iter() %}
+              <tr>
+                <td>{{ row.account_has }}</td>
+                {% for cell in row.cells() %}
+                  <td><span class="{{ cell.css_class() }}">{{ cell.text }}</span></td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</form>
+{% endmacro %}
+{{ account_recovery_region(policy = policy, csrf_token = csrf_token, oob = oob, unsaved = unsaved) }}

@@ -1,0 +1,33 @@
+{# Every request and response of one test, in order, with the failing step marked, so a
+     failure shows which call broke. #}
+{% import "admin/wire-pane.html" as wire_pane %}
+{% macro transcript(transcript) %}
+<div class="wire-log">
+  {% let exchanges = crate::web::admin::scim_views::parse_transcript(transcript) %}
+  {% for exchange in exchanges.iter() %}
+    <div class="wire-log-step{% if exchange.failed() %} wire-log-step-failed{% endif %}">
+      <div class="wire-log-head">
+        {% if let Some(outcome) = exchange.outcome %}
+          <span class="badge {% if exchange.failed() %}text-bg-danger{% else %}text-bg-success{% endif %}">
+            {{ outcome }}
+          </span>
+        {% endif %}
+        <code class="wire-log-call">{{ exchange.call }}</code>
+        {% if let Some(elapsed) = exchange.elapsed %}
+          <span class="small text-muted">{{ elapsed }}</span>
+        {% endif %}
+      </div>
+      {% if exchange.request.is_some() || exchange.response.is_some() %}
+        <div class="grid-2">
+          {% if let Some(request) = exchange.request %}
+            {{ wire_pane::wire_pane(label = "Request", body = request) }}
+          {% endif %}
+          {% if let Some(response) = exchange.response %}
+            {{ wire_pane::wire_pane(label = "Response", body = response) }}
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endmacro %}

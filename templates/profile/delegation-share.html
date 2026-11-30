@@ -1,0 +1,93 @@
+
+<form class="dlg-form" id="dlg-share-form" novalidate data-out-from="{{ out_from }}" data-out-until="{{ out_until }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+  <input type="hidden" name="fresh" value="{{ fresh }}" />
+  <div class="modal-header">
+    <h2 class="modal-title">Share access</h2>
+    <button class="btn-close" type="button" data-close aria-label="Close">&times;</button>
+  </div>
+  {% if let Some(banner) = form.profile_banner() %}
+    <div class="alert alert-danger" role="alert">{{ banner }}</div>
+  {% endif %}
+
+  {% if allowed %}
+  <div class="field">
+    <label class="form-label" for="dlg-person">Person who can sign in as you</label>
+    <select class="form-select js-searchable" id="dlg-person" name="delegate" data-remote="2"
+           {% if form.error("delegate").is_some() %} aria-invalid="true" aria-describedby="dlg-person-error"{% endif %}
+            data-people-url="/profile/delegations/people"
+            data-placeholder="Type 2 letters of a name or email…" data-no-results="No matching users">
+      {% if !form.delegate_label.is_empty() %}
+        <option value="{{ form.delegate_id }}" selected>{{ form.delegate_label }}</option>
+      {% endif %}
+    </select>
+    {% if let Some(error) = form.error("delegate") %}
+      <span class="invalid-feedback d-block" id="dlg-person-error">{{ error }}</span>
+    {% endif %}
+  </div>
+
+  <div class="field">
+    <label class="form-label" for="dlg-apps">Applications</label>
+    <select class="form-select js-searchable" id="dlg-apps" name="apps" multiple
+           {% if form.error("apps").is_some() %} aria-invalid="true" aria-describedby="dlg-apps-error"{% endif %}
+            data-placeholder="Search applications…" data-no-results="No matching applications">
+      {% for app in self.apps.iter() %}
+        <option value="{{ app.id }}"{% if form.has_app(app.id) %} selected{% endif %}>{{ app.name }} ({{ app.kind.name() }})</option>
+      {% endfor %}
+    </select>
+    <span class="form-text">Only applications where delegation is allowed are listed ({{ self.apps.len() }} of {{ self.all_apps }}).</span>
+    {% if let Some(error) = form.error("apps") %}
+      <span class="invalid-feedback d-block" id="dlg-apps-error">{{ error }}</span>
+    {% endif %}
+  </div>
+
+  <div class="field">
+    <div class="dlg-bar">
+      <span class="form-label">When</span>
+      <button class="btn btn-ghost btn-sm" type="button" data-ooo>I’m out of office</button>
+    </div>
+    <div class="dlg-grid2">
+      <div>
+        <label class="small text-muted" for="dlg-from">From</label>
+        <input class="form-control" id="dlg-from" name="from" type="datetime-local" value="{{ form.from }}"
+              {% if form.when_error().is_some() %} aria-invalid="true" aria-describedby="dlg-when-error"{% endif %} />
+      </div>
+      <div>
+        <label class="small text-muted" for="dlg-until">Until</label>
+        <input class="form-control" id="dlg-until" name="until" type="datetime-local" value="{{ form.until }}"
+              {% if form.when_error().is_some() %} aria-invalid="true" aria-describedby="dlg-when-error"{% endif %} />
+      </div>
+    </div>
+    <span class="form-text">Max {{ self.max_days }} days. One delegation is created per application. Times in {{ self.zone }}.</span>
+    {% if let Some(error) = form.when_error() %}
+      <span class="invalid-feedback d-block" id="dlg-when-error">{{ error }}</span>
+    {% endif %}
+  </div>
+
+  <div class="field">
+    <label class="form-label" for="dlg-reason">Reason <span class="text-body-tertiary">(optional)</span></label>
+    <textarea class="form-control" id="dlg-reason" name="reason" rows="2" maxlength="500"
+             {% if form.error("reason").is_some() %} aria-invalid="true" aria-describedby="dlg-reason-error"{% endif %}
+              placeholder="For example: covering my on-call week">{{ form.reason }}</textarea>
+    {% if let Some(error) = form.error("reason") %}
+      <span class="invalid-feedback d-block" id="dlg-reason-error">{{ error }}</span>
+    {% endif %}
+  </div>
+
+    <div class="modal-footer" data-error-scope>
+      <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary btn-busy" type="button"
+              hx-post="/profile/delegations" hx-include="closest form"
+              hx-target="#dlg-share-body" hx-swap="innerHTML" hx-disable="this"
+              data-error="Could not share. Try again.">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        <span data-busy-idle>Share access</span>
+        <span data-busy-label>Sharing&hellip;</span>
+      </button>
+    </div>
+  {% else %}
+    <div class="modal-footer">
+      <button class="btn btn-ghost" type="button" data-close>Close</button>
+    </div>
+  {% endif %}
+</form>

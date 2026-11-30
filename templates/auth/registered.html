@@ -1,0 +1,26 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Account created") %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Your organization is ready</h1>
+        <p class="login-subtitle">Sign in with your login name and password.</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="card-body">
+        <p><strong>Organization URL</strong><br/><a href="{{ org_url|href }}"><code>{{ org_url }}</code></a></p>
+        <p><strong>Login name</strong><br/><code>{{ login_name }}</code></p>
+        {% if has_email %}
+          <p class="form-text">
+            We also sent a verification email. Verifying activates your email address — your
+            account already works without it.
+          </p>
+        {% endif %}
+      </div>
+      <a class="btn btn-primary w-100" href="{{ login_url|href }}">Go to sign in</a>
+    </section>
+  </div>
+  {% if page.chrome.analytics_url.is_some() %}<script>plausible("Signup")</script>{% endif %}
+{% endcall %}

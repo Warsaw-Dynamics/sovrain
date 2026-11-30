@@ -1,0 +1,39 @@
+{% macro user_row(row, note: Option<&str> = None) %}
+
+<tr id="user-row-{{ row.id }}">
+  <td>
+    <span class="user-cell">
+      <span class="avatar" aria-hidden="true"><img src="{{ row.avatar_path }}" alt="" loading="lazy" /></span>
+      <span class="user-cell-meta">
+        <a class="table-row-link" href="/admin/users/{{ row.id }}">{{ row.email }}</a>
+        <span class="user-cell-name">{{ row.role_label }}</span>
+      </span>
+    </span>
+  </td>
+  <td>{% if let Some(name) = row.display_name %}{{ name }}{% else %}—{% endif %}</td>
+  <td>
+    {{ crate::web::admin::users::status_badge(row.status)|safe }}
+    {% if let Some(note) = note %}
+      <div class="invite-mail invite-mail-failed">{{ note }}</div>
+    {% else if row.is_link_only() %}
+      <div class="invite-mail">link only, no email</div>
+    {% else if row.invite_was_sent() %}
+      <div class="invite-mail">mail sent <span class="font-monospace">{{ row.invite_sent_at() }}</span></div>
+    {% else if row.invite_failed() %}
+      <div class="invite-mail invite-mail-failed" title="{{ row.invite_reason() }}">mail failed</div>
+    {% else if row.invite_held_back() %}
+      <div class="invite-mail">mail held back</div>
+    {% endif %}
+  </td>
+  <td class="font-monospace">{{ row.created }}</td>
+  <td class="text-end text-nowrap">
+    {% if row.can_resend() %}
+      <button class="btn btn-ghost btn-sm" type="button"
+              hx-post="/admin/users/{{ row.id }}/resend-invite" hx-target="closest tr" hx-swap="outerHTML"
+              hx-disabled-elt="this">Resend</button>
+    {% endif %}
+    <a class="btn btn-ghost btn-sm" href="/admin/users/{{ row.id }}">Edit</a>
+  </td>
+</tr>
+{% endmacro %}
+{{ user_row(row = row, note = note.as_deref()) }}

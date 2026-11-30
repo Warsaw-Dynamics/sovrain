@@ -1,0 +1,9 @@
+{% macro lookup_result(pretty_json: Option<&str> = None, error: Option<&str> = None) %}
+{% if let Some(pretty_json) = pretty_json %}
+  <div class="alert alert-success" style="margin-top: var(--space-2)">The SP returned the account below.</div>
+  <pre class="font-monospace cert-pem">{{ pretty_json }}</pre>
+{% else if let Some(error) = error %}
+  <div class="alert alert-danger" style="margin-top: var(--space-2)">{{ error }}</div>
+{% endif %}
+{% endmacro %}
+{{ lookup_result(pretty_json = pretty_json.as_deref(), error = error.as_deref()) }}

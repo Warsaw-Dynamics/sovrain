@@ -1,0 +1,150 @@
+{# Not a JTE file of its own: the five provisioning panels of admin/application-detail.jte (Connection,
+     Options, Attribute mapping, Scope, Activity), between the last SSO panel and the danger zone.
+     The page also needs <script defer src="/scim-scope.js"></script> after the danger zone. #}
+{% import "admin/checkbox-field.html" as checkbox_field %}
+{% import "admin/save-indicator.html" as save_indicator %}
+{% import "admin/aliases.html" as aliases %}
+{% import "admin/scim/transcript.html" as transcript %}
+{% import "admin/scim/locked-note.html" as locked_note %}
+{% import "admin/scim/mapping.html" as mapping %}
+{% import "admin/scim/scope.html" as scope %}
+{% import "admin/scim/activity.html" as activity %}
+{% macro panels(tab) %}
+{% let enabled_url = tab.scim_url("/enabled") %}
+{% let locked = tab.locked() %}
+{% let shown_url = tab.shown_url() %}
+{% let options_url = tab.scim_url("/options") %}
+        {# ===== Provisioning (SCIM): Connection ===== #}
+        <section class="form-group" data-tab-panel="prov-conn" hidden>
+          <section class="card form-card">
+            <div class="card-header"><h3 class="card-title">SCIM connection</h3><span class="section-meta">scim.connection</span></div>
+            <div class="card-body">
+              <p class="small text-muted m-0">Push account changes from Sovrain to this service provider over SCIM 2.0. Sovrain is the SCIM client: create, update and deactivate requests are sent to the SP's SCIM server as changes happen, with periodic reconciliation as a safety net.</p>
+              {# One form: the test buttons submit the current field values, so an edit still
+                   sitting in the debounce window is saved by the test endpoint, never lost. #}
+              <form class="form" method="post" action="{{ tab.base }}/scim/test">
+                <input type="hidden" name="csrf" value="{{ tab.csrf_token }}" />
+                {% let label %}<strong>Enable SCIM provisioning for this application</strong>{% endlet %}
+                {{ checkbox_field::checkbox_field(name = "scim_enabled", checked = tab.conn.enabled,
+                    label = label, post = enabled_url,
+                    hint = Some("While disabled Sovrain pushes and deactivates nothing; accounts in the SP are managed manually. SSO keeps working for accounts that already exist.")) }}
+                <div class="grid-2">
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="scim-url">SCIM base URL {{ save_indicator::save_indicator() }}</label>
+                    <input class="form-control form-control-code" id="scim-url" name="base_url" type="url"{{ shown_url|attr("value") }}
+                           placeholder="https://app.example.com/scim/v2"
+                           hx-post="{{ tab.base }}/scim/url" hx-trigger="input changed delay:600ms" hx-swap="none" />
+                    <span class="form-text">Root of the SP's SCIM 2.0 server. Resource endpoints are discovered from <code class="code-inline">/ServiceProviderConfig</code>; <code class="code-inline">/Users</code> and <code class="code-inline">/Groups</code> are used as fallbacks when the SP does not define them.
+                      {{ aliases::aliases(names = "SCIM connector base URL|Tenant URL|SCIM endpoint") }}
+                    </span>
+                  </div>
+                  <div class="field" data-save-scope>
+                    <label class="form-label" for="scim-token">Bearer token {{ save_indicator::save_indicator() }}</label>
+                    <input class="form-control form-control-code" id="scim-token" name="token" type="password" autocomplete="off"
+                           placeholder="{% if tab.conn.has_token %}stored — type to replace{% endif %}"
+                           hx-post="{{ tab.base }}/scim/token" hx-trigger="input changed delay:600ms" hx-swap="none" />
+                    <span class="form-text">Issued by the SP. Sent as <code class="code-inline">Authorization: Bearer</code> on every request; stored encrypted and never shown again.
+                      {{ aliases::aliases(names = "Secret token|API token|OAuth Bearer Token") }}
+                    </span>
+                  </div>
+                </div>
+                <div class="actions">
+                  <button class="btn btn-secondary btn-sm" type="submit">Test connection</button>
+                  <button class="btn btn-secondary btn-sm" type="submit" formaction="{{ tab.base }}/scim/test-user"
+                          title="Creates a temporary test user in the SP, reads it back, then deletes it — proves create, lookup, mappings and the external ID end to end. A passing connection test alone does not prove provisioning works.">Test with user&hellip;</button>
+                </div>
+              </form>
+              {% if tab.conn.paused_since.is_some() %}
+                <div class="alert alert-danger">
+                  Provisioning paused &mdash; {{ tab.conn.pause_reason }}. Jobs stay queued until a test passes again.
+                </div>
+              {% endif %}
+              {% if let Some(error) = tab.test_error %}
+                <div class="alert alert-danger">Test not run: {{ error }}</div>
+              {% else if let Some(test) = tab.conn.test %}
+                {% if test.is_ok() %}
+                  <div class="alert alert-success">Connection OK &middot; {{ test.detail }}</div>
+                {% else if test.is_timeout() %}
+                  <div class="alert alert-danger">Connection timed out: {{ test.detail }}. Check the base URL &mdash; is the SP's SCIM server reachable over HTTPS?</div>
+                {% else %}
+                  <div class="alert alert-danger">Connection failed: {{ test.detail }}. The full exchange is in <strong>Diagnostics</strong> below.</div>
+                {% endif %}
+              {% else %}
+                <div class="alert alert-warning">
+                  Connection not verified &mdash; run <strong>Test connection</strong> or <strong>Test with user</strong>. The other provisioning tabs stay locked until a test passes.
+                </div>
+              {% endif %}
+              {% if let Some(log) = tab.conn.transcript %}
+                <details>
+                  <summary class="small text-body-secondary">Diagnostics &mdash; last test</summary>
+                  {{ transcript::transcript(transcript = log) }}
+                </details>
+              {% endif %}
+            </div>
+          </section>
+        </section>
+
+        {# ===== Provisioning (SCIM): Options ===== #}
+        <section class="form-group" data-tab-panel="prov-options" hidden>
+          {% if locked %}
+            {{ locked_note::locked_note() }}
+          {% endif %}
+          <fieldset class="scim-gate"{{ locked|attr("disabled") }}>
+            <section class="card form-card">
+              <div class="card-header"><h3 class="card-title">Provisioning options</h3><span class="section-meta">scim.options</span></div>
+              <div class="card-body">
+                <p class="small text-muted m-0">Which account operations Sovrain may perform in the SP. Changes are pushed one by one as they happen in Sovrain.</p>
+                <form class="form">
+                  {% let label %}Create users{% endlet %}
+                  {{ checkbox_field::checkbox_field(name = "scim_op_create", checked = tab.conn.op_create,
+                      label = label, post = options_url,
+                      hint = Some("Before creating, Sovrain looks the user up by userName and updates a match instead of POSTing a duplicate — also after a lost response, so retries can't double-create.")) }}
+                  {% let label %}Update user attributes{% endlet %}
+                  {{ checkbox_field::checkbox_field(name = "scim_op_update", checked = tab.conn.op_update,
+                      label = label, post = options_url) }}
+                  {% let label %}Deactivate users{% endlet %}
+                  {{ checkbox_field::checkbox_field(name = "scim_op_deactivate", checked = tab.conn.op_deactivate,
+                      label = label, post = options_url,
+                      hint = Some("Applies when a user is deactivated or deleted in Sovrain, or drops out of the provisioning scope.")) }}
+                  <div class="sub-block" data-save-scope>
+                    <strong>Deprovisioning behavior</strong> {{ save_indicator::save_indicator() }}
+                    <p class="small text-muted m-0 mt-1">How "remove this account" is sent to the SP. The SP decides how each operation is interpreted.</p>
+                    <label class="checkbox-row" style="margin: var(--space-3) 0 var(--space-2)">
+                      <input type="radio" name="deprov" value="DEACTIVATE"{{ (!tab.conn.deprov_delete)|attr("checked") }}
+                             hx-post="{{ tab.base }}/scim/options" hx-trigger="change" hx-include="closest form" hx-swap="none" />
+                      <span>Set <code class="code-inline">active=false</code> <span class="small text-muted">&mdash; the account is kept but disabled (recommended)</span></span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="radio" name="deprov" value="DELETE"{{ tab.conn.deprov_delete|attr("checked") }}
+                             hx-post="{{ tab.base }}/scim/options" hx-trigger="change" hx-include="closest form" hx-swap="none" />
+                      <span>Send <code class="code-inline">DELETE</code> <span class="small text-muted">&mdash; permanently removes the account, when the SP supports it</span></span>
+                    </label>
+                  </div>
+                </form>
+              </div>
+            </section>
+          </fieldset>
+        </section>
+
+        {# The impact dialogs live out here, not inside their region: Apply swaps the region's
+             outerHTML, and a <dialog> torn out of the DOM while open is what left the page
+             unclickable before (see the same note in admin/scim/activity.jte). Only their contents
+             are swapped in; the elements themselves stay put for the life of the page. #}
+
+        {# ===== Provisioning (SCIM): Attribute mapping ===== #}
+        <section class="form-group" data-tab-panel="prov-mapping" hidden>
+          <dialog class="modal" id="scim-mapping-impact-modal"></dialog>
+          {{ mapping::mapping(view = tab.mapping) }}
+        </section>
+
+        {# ===== Provisioning (SCIM): Scope ===== #}
+        <section class="form-group" data-tab-panel="prov-scope" hidden>
+          <dialog class="modal" id="scim-impact-modal"></dialog>
+          {{ scope::scope(view = tab.scope) }}
+        </section>
+
+        {# ===== Provisioning (SCIM): Activity ===== #}
+        <section class="form-group" data-tab-panel="prov-activity" hidden>
+          {{ activity::activity(view = tab.activity, tool_users = tab.tool_users) }}
+        </section>
+{% endmacro %}

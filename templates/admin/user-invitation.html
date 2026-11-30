@@ -1,0 +1,68 @@
+{% macro user_invitation(card, csrf_token, invite_link: Option<&str> = None) %}
+
+<section class="card form-card" id="invitation">
+  <div class="card-header">
+    <h2 class="card-title">Invitation</h2>
+    <span class="section-meta">user_tokens &middot; mail_log</span>
+  </div>
+  <div class="card-body">
+    <dl class="kv-view">
+      {% if let Some(email) = card.email %}
+        <div class="kv-view-row">
+          <dt class="kv-view-key">Last mail</dt>
+          <dd class="kv-view-val">
+            {% if let Some(invite) = card.invite %}
+              <time class="font-monospace" datetime="{{ invite.sent_at_iso() }}">{{ invite.sent_at_minutes() }}</time>
+              to <code class="code-inline">{{ email }}</code>
+              {% if invite.is_sent() %}
+                <span class="badge text-bg-success badge-sm">handed to relay</span>
+              {% else if invite.is_failed() %}
+                <span class="badge text-bg-danger badge-sm">failed</span>
+              {% else %}
+                <span class="badge text-bg-warning badge-sm">held back</span>
+              {% endif %}
+            {% else %}
+              No invite mail recorded.
+            {% endif %}
+          </dd>
+        </div>
+      {% endif %}
+      <div class="kv-view-row">
+        <dt class="kv-view-key">Invited</dt>
+        <dd class="kv-view-val"><span class="font-monospace">{{ card.invited_at }}</span></dd>
+      </div>
+    </dl>
+
+    {% if let Some(invite) = card.invite %}
+      {% if invite.is_failed() %}
+        <div class="alert alert-danger">{{ invite.reason }}</div>
+      {% else if invite.is_suppressed() %}
+        <div class="alert alert-warning">Held back: too many mails to this address in the last hour.</div>
+      {% endif %}
+    {% endif %}
+
+    {% if card.email.is_some() %}
+      <form class="invite-row" method="post" action="/admin/users/{{ card.user_id }}/resend-invite"
+            onsubmit="this.querySelector('button').disabled = true">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+        <span class="invite-row-hint">"Handed to relay" means the mail server accepted it; it can still land in spam.<br />Resending issues a new link; once the mail is accepted, earlier links stop working.</span>
+        <button class="btn btn-primary btn-sm" type="submit">Resend invite</button>
+      </form>
+    {% else %}
+      <form class="invite-row" method="post" action="/admin/users/{{ card.user_id }}/invite-link">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+        <span class="invite-row-hint">No email address &mdash; share the link yourself. A new link replaces the old one.</span>
+        <button class="btn btn-primary btn-sm" type="submit">New invite link</button>
+      </form>
+      {% if let Some(invite_link) = invite_link %}
+        <div class="invite-link">
+          <input class="form-control form-control-code" type="text" readonly value="{{ invite_link }}" aria-label="Invite link" id="invite-link" />
+          <button class="btn btn-ghost btn-sm" type="button"
+                  onclick="navigator.clipboard.writeText(document.getElementById('invite-link').value)">Copy</button>
+        </div>
+        <p class="form-text">Shown once. Copy it now.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endmacro %}

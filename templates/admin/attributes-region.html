@@ -1,0 +1,62 @@
+{% import "admin/save-indicator.html" as save_indicator %}
+{% import "admin/add-panel.html" as add_panel %}
+{% macro attributes_region(view) %}
+
+<div id="attributes-region">
+  {% if let Some(error) = view.error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+  <div class="table-responsive table-card">
+  <table class="kv-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Description</th>
+        <th class="row-actions">&nbsp;</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in view.built_ins.iter() %}
+        <tr>
+          <td><span class="font-monospace kv-table-name">{{ b.name }}</span> <span class="badge">built-in</span></td>
+          <td class="small text-muted">{{ b.description }}</td>
+          <td class="row-actions">&nbsp;</td>
+        </tr>
+      {% endfor %}
+      {% for d in view.custom.iter() %}
+        <tr>
+          <td><span class="font-monospace">{{ d.name }}</span></td>
+          <td data-save-scope>
+            <div class="kv-table-edit">
+              <input class="form-control" name="description" type="text"
+                     value="{{ d.description.as_deref().unwrap_or_default() }}"
+                     placeholder="Optional description"
+                     hx-post="/admin/attributes/{{ d.id }}/description"
+                     hx-trigger="input changed delay:600ms"
+                     hx-swap="none" />
+              {{ save_indicator::save_indicator() }}
+            </div>
+          </td>
+          <td class="row-actions">
+            <button class="btn btn-ghost btn-sm" type="button"
+                    hx-get="/admin/attributes/{{ d.id }}/delete"
+                    hx-target="#attributes-region" hx-swap="outerHTML">&times;</button>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% let fields %}
+        <input class="form-control form-control-code" type="text" name="name" placeholder="attributeName" style="width:auto" />
+        <input class="form-control" type="text" name="description" placeholder="Description (optional)" style="flex:1; min-width:14rem" />
+      {% endlet %}
+  {{ add_panel::add_panel(
+      label = "Add attribute",
+      form_id = "add-attribute-form",
+      post = "/admin/attributes",
+      target = "#attributes-region",
+      fields = fields) }}
+</div>
+{% endmacro %}
+{{ attributes_region(view = view) }}

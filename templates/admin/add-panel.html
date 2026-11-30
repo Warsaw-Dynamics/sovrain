@@ -1,0 +1,30 @@
+{% import "partials/icon.html" as icon %}
+{# Collapsed "add new element" panel for tables. Renders a right-aligned
+     toggle button; opening it reveals the form with Cancel/Add actions and
+     a saving overlay while the hx-post is in flight (driven by add-panel.js).
+     Inside a form card the toggle sits in the card header (see styles.css). #}
+{% macro add_panel(label, form_id, post, target, fields, title: Option<&str> = None, submit_label = "Add", disabled: bool = false) %}
+
+<div class="add-panel" data-add-panel>
+  <div class="add-panel-bar">
+    <button class="btn btn-secondary" type="button" data-add-toggle{% if *disabled %} disabled{% endif %}>{{ icon::icon(name = "plus", size = 14) }} {{ label }}</button>
+  </div>
+  <div class="add-panel-body" hidden>
+    {% if let Some(title) = title %}
+      <div class="add-panel-title">{{ title }}</div>
+    {% endif %}
+    <form id="{{ form_id }}" class="add-panel-form" onsubmit="return false">
+      {{ fields|safe }}
+    </form>
+    <div class="add-panel-actions">
+      <button class="btn btn-ghost" type="button" data-add-toggle>Cancel</button>
+      <button class="btn btn-secondary" type="button"
+              hx-post="{{ post }}" hx-include="#{{ form_id }}" hx-target="{{ target }}" hx-swap="outerHTML">{{ icon::icon(name = "plus", size = 14) }} {{ submit_label }}</button>
+    </div>
+    <div class="add-panel-overlay" aria-hidden="true">
+      <span class="spinner-border spinner-border-sm"></span>
+      <span>Saving&hellip;</span>
+    </div>
+  </div>
+</div>
+{% endmacro %}

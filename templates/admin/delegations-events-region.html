@@ -1,0 +1,19 @@
+{% macro delegations_events_region(events) %}
+
+{# Refreshes itself whenever the page changes a delegation, so the trail shows the change at once. #}
+<div id="dlg-events-region"
+     hx-get="/admin/delegations?region=events" hx-swap="outerHTML"
+     hx-trigger="delegations-changed from:body">
+  {% if events.is_empty() %}
+    <div class="dlg-empty">No delegation events yet.</div>
+  {% endif %}
+  {% for e in events.iter() %}
+    <div class="dlg-event">
+      <span class="dlg-event-when"><time data-time="profile" datetime="{{ e.when_iso }}">{{ e.when_text }}</time></span>
+      <span>{% for part in e.text.iter() %}{% if part.strong %}<strong>{{ part.text }}</strong>{% else %}{{ part.text }}{% endif %}{% endfor %}</span>
+      <span class="font-monospace text-body-tertiary">{{ e.ip }}</span>
+    </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+{{ delegations_events_region(events = events) }}

@@ -1,0 +1,1188 @@
+af	Afrikaans
+af-Latn-ZA	Afrikaans (Latin, South Africa)
+af-NA	Afrikaans (Namibia)
+af-ZA	Afrikaans (South Africa)
+agq	Aghem
+agq-CM	Aghem (Cameroon)
+agq-Latn-CM	Aghem (Latin, Cameroon)
+ak	Akan
+ak-GH	Akan (Ghana)
+ak-Latn-GH	Akan (Latin, Ghana)
+sq	Albanian
+sq-AL	Albanian (Albania)
+sq-XK	Albanian (Kosovo)
+sq-Latn-AL	Albanian (Latin, Albania)
+sq-MK	Albanian (North Macedonia)
+am	Amharic
+am-ET	Amharic (Ethiopia)
+am-Ethi-ET	Amharic (Ethiopic, Ethiopia)
+blo	Anii
+blo-BJ	Anii (Benin)
+blo-Latn-BJ	Anii (Latin, Benin)
+ar	Arabic
+ar-DZ	Arabic (Algeria)
+ar-Arab-EG	Arabic (Arabic, Egypt)
+ar-BH	Arabic (Bahrain)
+ar-TD	Arabic (Chad)
+ar-KM	Arabic (Comoros)
+ar-DJ	Arabic (Djibouti)
+ar-EG	Arabic (Egypt)
+ar-ER	Arabic (Eritrea)
+ar-IQ	Arabic (Iraq)
+ar-IL	Arabic (Israel)
+ar-JO	Arabic (Jordan)
+ar-KW	Arabic (Kuwait)
+ar-LB	Arabic (Lebanon)
+ar-LY	Arabic (Libya)
+ar-MR	Arabic (Mauritania)
+ar-MA	Arabic (Morocco)
+ar-OM	Arabic (Oman)
+ar-PS	Arabic (Palestinian Territories)
+ar-QA	Arabic (Qatar)
+ar-SA	Arabic (Saudi Arabia)
+ar-SO	Arabic (Somalia)
+ar-SS	Arabic (South Sudan)
+ar-SD	Arabic (Sudan)
+ar-SY	Arabic (Syria)
+ar-TN	Arabic (Tunisia)
+ar-AE	Arabic (United Arab Emirates)
+ar-EH	Arabic (Western Sahara)
+ar-001	Arabic (world)
+ar-YE	Arabic (Yemen)
+hy	Armenian
+hy-AM	Armenian (Armenia)
+hy-Armn-AM	Armenian (Armenian, Armenia)
+as	Assamese
+as-Beng-IN	Assamese (Bangla, India)
+as-IN	Assamese (India)
+ast	Asturian
+ast-Latn-ES	Asturian (Latin, Spain)
+ast-ES	Asturian (Spain)
+asa	Asu
+asa-Latn-TZ	Asu (Latin, Tanzania)
+asa-TZ	Asu (Tanzania)
+az	Azerbaijani
+az-AZ	Azerbaijani (Azerbaijan)
+az-Cyrl	Azerbaijani (Cyrillic)
+az-Cyrl-AZ	Azerbaijani (Cyrillic, Azerbaijan)
+az-Latn	Azerbaijani (Latin)
+az-Latn-AZ	Azerbaijani (Latin, Azerbaijan)
+ksf	Bafia
+ksf-CM	Bafia (Cameroon)
+ksf-Latn-CM	Bafia (Latin, Cameroon)
+bal-Latn	Baluchi (Latin)
+bal-Latn-PK	Baluchi (Latin, Pakistan)
+bm	Bambara
+bm-Latn-ML	Bambara (Latin, Mali)
+bm-ML	Bambara (Mali)
+bn	Bangla
+bn-Beng-BD	Bangla (Bangla, Bangladesh)
+bn-BD	Bangla (Bangladesh)
+bn-IN	Bangla (India)
+bas	Basaa
+bas-CM	Basaa (Cameroon)
+bas-Latn-CM	Basaa (Latin, Cameroon)
+ba	Bashkir
+ba-Cyrl-RU	Bashkir (Cyrillic, Russia)
+ba-RU	Bashkir (Russia)
+eu	Basque
+eu-Latn-ES	Basque (Latin, Spain)
+eu-ES	Basque (Spain)
+be	Belarusian
+be-BY	Belarusian (Belarus)
+be-Cyrl-BY	Belarusian (Cyrillic, Belarus)
+be-TARASK	Belarusian (Taraskievica orthography)
+bem	Bemba
+bem-Latn-ZM	Bemba (Latin, Zambia)
+bem-ZM	Bemba (Zambia)
+bez	Bena
+bez-Latn-TZ	Bena (Latin, Tanzania)
+bez-TZ	Bena (Tanzania)
+bho	Bhojpuri
+bho-Deva-IN	Bhojpuri (Devanagari, India)
+bho-IN	Bhojpuri (India)
+brx	Bodo
+brx-Deva-IN	Bodo (Devanagari, India)
+brx-IN	Bodo (India)
+bs	Bosnian
+bs-BA	Bosnian (Bosnia & Herzegovina)
+bs-Cyrl	Bosnian (Cyrillic)
+bs-Cyrl-BA	Bosnian (Cyrillic, Bosnia & Herzegovina)
+bs-Latn	Bosnian (Latin)
+bs-Latn-BA	Bosnian (Latin, Bosnia & Herzegovina)
+br	Breton
+br-FR	Breton (France)
+br-Latn-FR	Breton (Latin, France)
+bg	Bulgarian
+bg-BG	Bulgarian (Bulgaria)
+bg-Cyrl-BG	Bulgarian (Cyrillic, Bulgaria)
+bua	Buriat
+bua-Cyrl-RU	Buriat (Cyrillic, Russia)
+bua-RU	Buriat (Russia)
+my	Burmese
+my-MM	Burmese (Myanmar (Burma))
+my-Mymr-MM	Burmese (Myanmar, Myanmar (Burma))
+yue	Cantonese
+yue-CN	Cantonese (China)
+yue-HK	Cantonese (Hong Kong SAR China)
+yue-Hans	Cantonese (Simplified)
+yue-Hans-CN	Cantonese (Simplified, China)
+yue-Hant	Cantonese (Traditional)
+yue-Hant-CN	Cantonese (Traditional, China)
+yue-Hant-HK	Cantonese (Traditional, Hong Kong SAR China)
+yue-Hant-MO	Cantonese (Traditional, Macao SAR China)
+ca	Catalan
+ca-AD	Catalan (Andorra)
+ca-FR	Catalan (France)
+ca-IT	Catalan (Italy)
+ca-Latn-ES	Catalan (Latin, Spain)
+ca-ES	Catalan (Spain)
+ca-ES-VALENCIA	Catalan (Spain, Valencian)
+ceb	Cebuano
+ceb-Latn-PH	Cebuano (Latin, Philippines)
+ceb-PH	Cebuano (Philippines)
+ckb	Central
+ckb-Arab-IQ	Central (Arabic, Iraq)
+ckb-IR	Central (Iran)
+ckb-IQ	Central (Iraq)
+tzm	Central Atlas Tamazight
+tzm-Latn-MA	Central Atlas Tamazight (Latin, Morocco)
+tzm-MA	Central Atlas Tamazight (Morocco)
+ccp	Chakma
+ccp-BD	Chakma (Bangladesh)
+ccp-Cakm-BD	Chakma (Chakma, Bangladesh)
+ccp-IN	Chakma (India)
+ce	Chechen
+ce-Cyrl-RU	Chechen (Cyrillic, Russia)
+ce-RU	Chechen (Russia)
+chr	Cherokee
+chr-Cher-US	Cherokee (Cherokee, United States)
+chr-US	Cherokee (United States)
+cgg	Chiga
+cgg-Latn-UG	Chiga (Latin, Uganda)
+cgg-UG	Chiga (Uganda)
+zh	Chinese
+zh-CN	Chinese (China)
+zh-HK	Chinese (Hong Kong SAR China)
+zh-Latn	Chinese (Latin)
+zh-Latn-CN	Chinese (Latin, China)
+zh-MO	Chinese (Macao SAR China)
+zh-Hans	Chinese (Simplified)
+zh-Hans-CN	Chinese (Simplified, China)
+zh-Hans-HK	Chinese (Simplified, Hong Kong SAR China)
+zh-Hans-MO	Chinese (Simplified, Macao SAR China)
+zh-Hans-MY	Chinese (Simplified, Malaysia)
+zh-Hans-SG	Chinese (Simplified, Singapore)
+zh-SG	Chinese (Singapore)
+zh-TW	Chinese (Taiwan)
+zh-Hant	Chinese (Traditional)
+zh-Hant-HK	Chinese (Traditional, Hong Kong SAR China)
+zh-Hant-MO	Chinese (Traditional, Macao SAR China)
+zh-Hant-MY	Chinese (Traditional, Malaysia)
+zh-Hant-TW	Chinese (Traditional, Taiwan)
+cv	Chuvash
+cv-Cyrl-RU	Chuvash (Cyrillic, Russia)
+cv-RU	Chuvash (Russia)
+ksh	Colognian
+ksh-DE	Colognian (Germany)
+ksh-Latn-DE	Colognian (Latin, Germany)
+kw	Cornish
+kw-Latn-GB	Cornish (Latin, United Kingdom)
+kw-GB	Cornish (United Kingdom)
+hr	Croatian
+hr-BA	Croatian (Bosnia & Herzegovina)
+hr-HR	Croatian (Croatia)
+hr-Latn-HR	Croatian (Latin, Croatia)
+cs	Czech
+cs-CZ	Czech (Czechia)
+cs-Latn-CZ	Czech (Latin, Czechia)
+da	Danish
+da-DK	Danish (Denmark)
+da-GL	Danish (Greenland)
+da-Latn-DK	Danish (Latin, Denmark)
+doi	Dogri
+doi-Deva-IN	Dogri (Devanagari, India)
+doi-IN	Dogri (India)
+dua	Duala
+dua-CM	Duala (Cameroon)
+dua-Latn-CM	Duala (Latin, Cameroon)
+nl	Dutch
+nl-AW	Dutch (Aruba)
+nl-BE	Dutch (Belgium)
+nl-BQ	Dutch (Caribbean Netherlands)
+nl-CW	Dutch (Curaçao)
+nl-Latn-NL	Dutch (Latin, Netherlands)
+nl-NL	Dutch (Netherlands)
+nl-SX	Dutch (Sint Maarten)
+nl-SR	Dutch (Suriname)
+dz	Dzongkha
+dz-BT	Dzongkha (Bhutan)
+dz-Tibt-BT	Dzongkha (Tibetan, Bhutan)
+ebu	Embu
+ebu-KE	Embu (Kenya)
+ebu-Latn-KE	Embu (Latin, Kenya)
+en	English
+en-AS	English (American Samoa)
+en-AI	English (Anguilla)
+en-AG	English (Antigua & Barbuda)
+en-AU	English (Australia)
+en-AT	English (Austria)
+en-BS	English (Bahamas)
+en-BB	English (Barbados)
+en-BE	English (Belgium)
+en-BZ	English (Belize)
+en-BM	English (Bermuda)
+en-BW	English (Botswana)
+en-IO	English (British Indian Ocean Territory)
+en-VG	English (British Virgin Islands)
+en-BI	English (Burundi)
+en-CM	English (Cameroon)
+en-CA	English (Canada)
+en-KY	English (Cayman Islands)
+en-CX	English (Christmas Island)
+en-CC	English (Cocos (Keeling) Islands)
+en-CK	English (Cook Islands)
+en-CY	English (Cyprus)
+en-CZ	English (Czechia)
+en-DK	English (Denmark)
+en-DG	English (Diego Garcia)
+en-DM	English (Dominica)
+en-ER	English (Eritrea)
+en-EE	English (Estonia)
+en-SZ	English (Eswatini)
+en-150	English (Europe)
+en-FK	English (Falkland Islands)
+en-FJ	English (Fiji)
+en-FI	English (Finland)
+en-FR	English (France)
+en-GM	English (Gambia)
+en-GE	English (Georgia)
+en-DE	English (Germany)
+en-GH	English (Ghana)
+en-GI	English (Gibraltar)
+en-GD	English (Grenada)
+en-GU	English (Guam)
+en-GG	English (Guernsey)
+en-GY	English (Guyana)
+en-HK	English (Hong Kong SAR China)
+en-HU	English (Hungary)
+en-IN	English (India)
+en-ID	English (Indonesia)
+en-IE	English (Ireland)
+en-IM	English (Isle of Man)
+en-IL	English (Israel)
+en-IT	English (Italy)
+en-JM	English (Jamaica)
+en-JP	English (Japan)
+en-JE	English (Jersey)
+en-KE	English (Kenya)
+en-KI	English (Kiribati)
+en-Latn-US	English (Latin, United States)
+en-LV	English (Latvia)
+en-LS	English (Lesotho)
+en-LR	English (Liberia)
+en-LT	English (Lithuania)
+en-MO	English (Macao SAR China)
+en-MG	English (Madagascar)
+en-MW	English (Malawi)
+en-MY	English (Malaysia)
+en-MV	English (Maldives)
+en-MT	English (Malta)
+en-MH	English (Marshall Islands)
+en-MU	English (Mauritius)
+en-FM	English (Micronesia)
+en-MS	English (Montserrat)
+en-NA	English (Namibia)
+en-NR	English (Nauru)
+en-NL	English (Netherlands)
+en-NZ	English (New Zealand)
+en-NG	English (Nigeria)
+en-NU	English (Niue)
+en-NF	English (Norfolk Island)
+en-MP	English (Northern Mariana Islands)
+en-NO	English (Norway)
+en-PK	English (Pakistan)
+en-PW	English (Palau)
+en-PG	English (Papua New Guinea)
+en-PH	English (Philippines)
+en-PN	English (Pitcairn Islands)
+en-PL	English (Poland)
+en-PT	English (Portugal)
+en-PR	English (Puerto Rico)
+en-RO	English (Romania)
+en-RW	English (Rwanda)
+en-WS	English (Samoa)
+en-SC	English (Seychelles)
+en-SL	English (Sierra Leone)
+en-SG	English (Singapore)
+en-SX	English (Sint Maarten)
+en-SK	English (Slovakia)
+en-SI	English (Slovenia)
+en-SB	English (Solomon Islands)
+en-ZA	English (South Africa)
+en-GS	English (South Georgia & South Sandwich Islands)
+en-SS	English (South Sudan)
+en-ES	English (Spain)
+en-SH	English (St. Helena)
+en-KN	English (St. Kitts & Nevis)
+en-LC	English (St. Lucia)
+en-VC	English (St. Vincent & Grenadines)
+en-SD	English (Sudan)
+en-SE	English (Sweden)
+en-CH	English (Switzerland)
+en-TZ	English (Tanzania)
+en-TK	English (Tokelau)
+en-TO	English (Tonga)
+en-TT	English (Trinidad & Tobago)
+en-TC	English (Turks & Caicos Islands)
+en-TV	English (Tuvalu)
+en-UM	English (U.S. Outlying Islands)
+en-VI	English (U.S. Virgin Islands)
+en-UG	English (Uganda)
+en-UA	English (Ukraine)
+en-AE	English (United Arab Emirates)
+en-GB	English (United Kingdom)
+en-US	English (United States)
+en-US-POSIX	English (United States, Computer)
+en-VU	English (Vanuatu)
+en-001	English (world)
+en-ZM	English (Zambia)
+en-ZW	English (Zimbabwe)
+eo	Esperanto
+eo-Latn-001	Esperanto (Latin, world)
+eo-001	Esperanto (world)
+et	Estonian
+et-EE	Estonian (Estonia)
+et-Latn-EE	Estonian (Latin, Estonia)
+ee	Ewe
+ee-GH	Ewe (Ghana)
+ee-Latn-GH	Ewe (Latin, Ghana)
+ee-TG	Ewe (Togo)
+ewo	Ewondo
+ewo-CM	Ewondo (Cameroon)
+ewo-Latn-CM	Ewondo (Latin, Cameroon)
+fo	Faroese
+fo-DK	Faroese (Denmark)
+fo-FO	Faroese (Faroe Islands)
+fo-Latn-FO	Faroese (Latin, Faroe Islands)
+fil	Filipino
+fil-Latn-PH	Filipino (Latin, Philippines)
+fil-PH	Filipino (Philippines)
+fi	Finnish
+fi-FI	Finnish (Finland)
+fi-Latn-FI	Finnish (Latin, Finland)
+fr	French
+fr-DZ	French (Algeria)
+fr-BE	French (Belgium)
+fr-BJ	French (Benin)
+fr-BF	French (Burkina Faso)
+fr-BI	French (Burundi)
+fr-CM	French (Cameroon)
+fr-CA	French (Canada)
+fr-CF	French (Central African Republic)
+fr-TD	French (Chad)
+fr-KM	French (Comoros)
+fr-CG	French (Congo - Brazzaville)
+fr-CD	French (Congo - Kinshasa)
+fr-CI	French (Côte d’Ivoire)
+fr-DJ	French (Djibouti)
+fr-GQ	French (Equatorial Guinea)
+fr-FR	French (France)
+fr-GF	French (French Guiana)
+fr-PF	French (French Polynesia)
+fr-GA	French (Gabon)
+fr-GP	French (Guadeloupe)
+fr-GN	French (Guinea)
+fr-HT	French (Haiti)
+fr-Latn-FR	French (Latin, France)
+fr-LU	French (Luxembourg)
+fr-MG	French (Madagascar)
+fr-ML	French (Mali)
+fr-MQ	French (Martinique)
+fr-MR	French (Mauritania)
+fr-MU	French (Mauritius)
+fr-YT	French (Mayotte)
+fr-MC	French (Monaco)
+fr-MA	French (Morocco)
+fr-NC	French (New Caledonia)
+fr-NE	French (Niger)
+fr-RW	French (Rwanda)
+fr-RE	French (Réunion)
+fr-SN	French (Senegal)
+fr-SC	French (Seychelles)
+fr-BL	French (St. Barthélemy)
+fr-MF	French (St. Martin)
+fr-PM	French (St. Pierre & Miquelon)
+fr-CH	French (Switzerland)
+fr-SY	French (Syria)
+fr-TG	French (Togo)
+fr-TN	French (Tunisia)
+fr-VU	French (Vanuatu)
+fr-WF	French (Wallis & Futuna)
+fur	Friulian
+fur-IT	Friulian (Italy)
+fur-Latn-IT	Friulian (Latin, Italy)
+ff	Fula
+ff-Adlm	Fula (Adlam)
+ff-Adlm-BF	Fula (Adlam, Burkina Faso)
+ff-Adlm-CM	Fula (Adlam, Cameroon)
+ff-Adlm-GM	Fula (Adlam, Gambia)
+ff-Adlm-GH	Fula (Adlam, Ghana)
+ff-Adlm-GN	Fula (Adlam, Guinea)
+ff-Adlm-GW	Fula (Adlam, Guinea-Bissau)
+ff-Adlm-LR	Fula (Adlam, Liberia)
+ff-Adlm-MR	Fula (Adlam, Mauritania)
+ff-Adlm-NE	Fula (Adlam, Niger)
+ff-Adlm-NG	Fula (Adlam, Nigeria)
+ff-Adlm-SN	Fula (Adlam, Senegal)
+ff-Adlm-SL	Fula (Adlam, Sierra Leone)
+ff-GN	Fula (Guinea)
+ff-Latn	Fula (Latin)
+ff-Latn-BF	Fula (Latin, Burkina Faso)
+ff-Latn-CM	Fula (Latin, Cameroon)
+ff-Latn-GM	Fula (Latin, Gambia)
+ff-Latn-GH	Fula (Latin, Ghana)
+ff-Latn-GN	Fula (Latin, Guinea)
+ff-Latn-GW	Fula (Latin, Guinea-Bissau)
+ff-Latn-LR	Fula (Latin, Liberia)
+ff-Latn-MR	Fula (Latin, Mauritania)
+ff-Latn-NE	Fula (Latin, Niger)
+ff-Latn-NG	Fula (Latin, Nigeria)
+ff-Latn-SN	Fula (Latin, Senegal)
+ff-Latn-SL	Fula (Latin, Sierra Leone)
+ff-SN	Fula (Senegal)
+gaa	Ga
+gaa-GH	Ga (Ghana)
+gaa-Latn-GH	Ga (Latin, Ghana)
+gl	Galician
+gl-Latn-ES	Galician (Latin, Spain)
+gl-ES	Galician (Spain)
+lg	Ganda
+lg-Latn-UG	Ganda (Latin, Uganda)
+lg-UG	Ganda (Uganda)
+ka	Georgian
+ka-GE	Georgian (Georgia)
+ka-Geor-GE	Georgian (Georgian, Georgia)
+de	German
+de-AT	German (Austria)
+de-BE	German (Belgium)
+de-DE	German (Germany)
+de-IT	German (Italy)
+de-Latn-DE	German (Latin, Germany)
+de-LI	German (Liechtenstein)
+de-LU	German (Luxembourg)
+de-CH	German (Switzerland)
+el	Greek
+el-CY	Greek (Cyprus)
+el-GR	Greek (Greece)
+el-Grek-GR	Greek (Greek, Greece)
+el-POLYTON	Greek (Polytonic)
+gu	Gujarati
+gu-Gujr-IN	Gujarati (Gujarati, India)
+gu-IN	Gujarati (India)
+guz	Gusii
+guz-KE	Gusii (Kenya)
+guz-Latn-KE	Gusii (Latin, Kenya)
+ht	Haitian Creole
+ht-HT	Haitian Creole (Haiti)
+ht-Latn-HT	Haitian Creole (Latin, Haiti)
+bgc	Haryanvi
+bgc-Deva-IN	Haryanvi (Devanagari, India)
+bgc-IN	Haryanvi (India)
+ha	Hausa
+ha-GH	Hausa (Ghana)
+ha-Latn-NG	Hausa (Latin, Nigeria)
+ha-NE	Hausa (Niger)
+ha-NG	Hausa (Nigeria)
+haw	Hawaiian
+haw-Latn-US	Hawaiian (Latin, United States)
+haw-US	Hawaiian (United States)
+he	Hebrew
+he-Hebr-IL	Hebrew (Hebrew, Israel)
+he-IL	Hebrew (Israel)
+hi	Hindi
+hi-Deva-IN	Hindi (Devanagari, India)
+hi-IN	Hindi (India)
+hi-Latn	Hindi (Latin)
+hi-Latn-IN	Hindi (Latin, India)
+hu	Hungarian
+hu-HU	Hungarian (Hungary)
+hu-Latn-HU	Hungarian (Latin, Hungary)
+is	Icelandic
+is-IS	Icelandic (Iceland)
+is-Latn-IS	Icelandic (Latin, Iceland)
+ig	Igbo
+ig-Latn-NG	Igbo (Latin, Nigeria)
+ig-NG	Igbo (Nigeria)
+smn	Inari Sami
+smn-FI	Inari Sami (Finland)
+smn-Latn-FI	Inari Sami (Latin, Finland)
+id	Indonesian
+id-ID	Indonesian (Indonesia)
+id-Latn-ID	Indonesian (Latin, Indonesia)
+ia	Interlingua
+ia-Latn-001	Interlingua (Latin, world)
+ia-001	Interlingua (world)
+ie	Interlingue
+ie-EE	Interlingue (Estonia)
+ie-Latn-EE	Interlingue (Latin, Estonia)
+ga	Irish
+ga-IE	Irish (Ireland)
+ga-Latn-IE	Irish (Latin, Ireland)
+ga-GB	Irish (United Kingdom)
+it	Italian
+it-IT	Italian (Italy)
+it-Latn-IT	Italian (Latin, Italy)
+it-SM	Italian (San Marino)
+it-CH	Italian (Switzerland)
+it-VA	Italian (Vatican City)
+ja	Japanese
+ja-JP	Japanese (Japan)
+ja-JP-u-ca-japanese-x-lvariant-JP	Japanese (Japan, JP, Japanese Calendar)
+ja-Jpan-JP	Japanese (Japanese, Japan)
+jv	Javanese
+jv-ID	Javanese (Indonesia)
+jv-Latn-ID	Javanese (Latin, Indonesia)
+dyo	Jola-Fonyi
+dyo-Latn-SN	Jola-Fonyi (Latin, Senegal)
+dyo-SN	Jola-Fonyi (Senegal)
+kea	Kabuverdianu
+kea-CV	Kabuverdianu (Cape Verde)
+kea-Latn-CV	Kabuverdianu (Latin, Cape Verde)
+kab	Kabyle
+kab-DZ	Kabyle (Algeria)
+kab-Latn-DZ	Kabyle (Latin, Algeria)
+kgp	Kaingang
+kgp-BR	Kaingang (Brazil)
+kgp-Latn-BR	Kaingang (Latin, Brazil)
+kkj	Kako
+kkj-CM	Kako (Cameroon)
+kkj-Latn-CM	Kako (Latin, Cameroon)
+kl	Kalaallisut
+kl-GL	Kalaallisut (Greenland)
+kl-Latn-GL	Kalaallisut (Latin, Greenland)
+kln	Kalenjin
+kln-KE	Kalenjin (Kenya)
+kln-Latn-KE	Kalenjin (Latin, Kenya)
+kam	Kamba
+kam-KE	Kamba (Kenya)
+kam-Latn-KE	Kamba (Latin, Kenya)
+xnr	Kangri
+xnr-Deva-IN	Kangri (Devanagari, India)
+xnr-IN	Kangri (India)
+kn	Kannada
+kn-IN	Kannada (India)
+kn-Knda-IN	Kannada (Kannada, India)
+ks	Kashmiri
+ks-Arab	Kashmiri (Arabic)
+ks-Arab-IN	Kashmiri (Arabic, India)
+ks-Deva	Kashmiri (Devanagari)
+ks-Deva-IN	Kashmiri (Devanagari, India)
+ks-IN	Kashmiri (India)
+kk	Kazakh
+kk-Arab	Kazakh (Arabic)
+kk-Arab-CN	Kazakh (Arabic, China)
+kk-CN	Kazakh (China)
+kk-Cyrl	Kazakh (Cyrillic)
+kk-Cyrl-KZ	Kazakh (Cyrillic, Kazakhstan)
+kk-KZ	Kazakh (Kazakhstan)
+km	Khmer
+km-KH	Khmer (Cambodia)
+km-Khmr-KH	Khmer (Khmer, Cambodia)
+ki	Kikuyu
+ki-KE	Kikuyu (Kenya)
+ki-Latn-KE	Kikuyu (Latin, Kenya)
+rw	Kinyarwanda
+rw-Latn-RW	Kinyarwanda (Latin, Rwanda)
+rw-RW	Kinyarwanda (Rwanda)
+kok	Konkani
+kok-Deva	Konkani (Devanagari)
+kok-Deva-IN	Konkani (Devanagari, India)
+kok-IN	Konkani (India)
+kok-Latn	Konkani (Latin)
+kok-Latn-IN	Konkani (Latin, India)
+ko	Korean
+ko-CN	Korean (China)
+ko-Kore-KR	Korean (Korean, South Korea)
+ko-KP	Korean (North Korea)
+ko-KR	Korean (South Korea)
+khq	Koyra Chiini
+khq-Latn-ML	Koyra Chiini (Latin, Mali)
+khq-ML	Koyra Chiini (Mali)
+ses	Koyraboro Senni
+ses-Latn-ML	Koyraboro Senni (Latin, Mali)
+ses-ML	Koyraboro Senni (Mali)
+ku	Kurmanji
+ku-Latn	Kurmanji (Latin)
+ku-Latn-IQ	Kurmanji (Latin, Iraq)
+ku-Latn-SY	Kurmanji (Latin, Syria)
+ku-Latn-TR	Kurmanji (Latin, Türkiye)
+ku-TR	Kurmanji (Türkiye)
+kxv	Kuvi
+kxv-Deva	Kuvi (Devanagari)
+kxv-Deva-IN	Kuvi (Devanagari, India)
+kxv-IN	Kuvi (India)
+kxv-Latn	Kuvi (Latin)
+kxv-Latn-IN	Kuvi (Latin, India)
+kxv-Orya	Kuvi (Odia)
+kxv-Orya-IN	Kuvi (Odia, India)
+kxv-Telu	Kuvi (Telugu)
+kxv-Telu-IN	Kuvi (Telugu, India)
+nmg	Kwasio
+nmg-CM	Kwasio (Cameroon)
+nmg-Latn-CM	Kwasio (Latin, Cameroon)
+ky	Kyrgyz
+ky-Cyrl-KG	Kyrgyz (Cyrillic, Kyrgyzstan)
+ky-KG	Kyrgyz (Kyrgyzstan)
+lkt	Lakota
+lkt-Latn-US	Lakota (Latin, United States)
+lkt-US	Lakota (United States)
+lag	Langi
+lag-Latn-TZ	Langi (Latin, Tanzania)
+lag-TZ	Langi (Tanzania)
+lo	Lao
+lo-Laoo-LA	Lao (Lao, Laos)
+lo-LA	Lao (Laos)
+lv	Latvian
+lv-Latn-LV	Latvian (Latin, Latvia)
+lv-LV	Latvian (Latvia)
+lij	Ligurian
+lij-IT	Ligurian (Italy)
+lij-Latn-IT	Ligurian (Latin, Italy)
+ln	Lingala
+ln-AO	Lingala (Angola)
+ln-CF	Lingala (Central African Republic)
+ln-CG	Lingala (Congo - Brazzaville)
+ln-CD	Lingala (Congo - Kinshasa)
+ln-Latn-CD	Lingala (Latin, Congo - Kinshasa)
+lt	Lithuanian
+lt-Latn-LT	Lithuanian (Latin, Lithuania)
+lt-LT	Lithuanian (Lithuania)
+lmo	Lombard
+lmo-IT	Lombard (Italy)
+lmo-Latn-IT	Lombard (Latin, Italy)
+nds	Low German
+nds-DE	Low German (Germany)
+nds-Latn-DE	Low German (Latin, Germany)
+nds-NL	Low German (Netherlands)
+dsb	Lower Sorbian
+dsb-DE	Lower Sorbian (Germany)
+dsb-Latn-DE	Lower Sorbian (Latin, Germany)
+lu	Luba-Katanga
+lu-CD	Luba-Katanga (Congo - Kinshasa)
+lu-Latn-CD	Luba-Katanga (Latin, Congo - Kinshasa)
+luo	Luo
+luo-KE	Luo (Kenya)
+luo-Latn-KE	Luo (Latin, Kenya)
+lb	Luxembourgish
+lb-Latn-LU	Luxembourgish (Latin, Luxembourg)
+lb-LU	Luxembourgish (Luxembourg)
+luy	Luyia
+luy-KE	Luyia (Kenya)
+luy-Latn-KE	Luyia (Latin, Kenya)
+mk	Macedonian
+mk-Cyrl-MK	Macedonian (Cyrillic, North Macedonia)
+mk-MK	Macedonian (North Macedonia)
+jmc	Machame
+jmc-Latn-TZ	Machame (Latin, Tanzania)
+jmc-TZ	Machame (Tanzania)
+mai	Maithili
+mai-Deva-IN	Maithili (Devanagari, India)
+mai-IN	Maithili (India)
+vmw	Makhuwa
+vmw-Latn-MZ	Makhuwa (Latin, Mozambique)
+vmw-MZ	Makhuwa (Mozambique)
+mgh	Makhuwa-Meetto
+mgh-Latn-MZ	Makhuwa-Meetto (Latin, Mozambique)
+mgh-MZ	Makhuwa-Meetto (Mozambique)
+kde	Makonde
+kde-Latn-TZ	Makonde (Latin, Tanzania)
+kde-TZ	Makonde (Tanzania)
+mg	Malagasy
+mg-Latn-MG	Malagasy (Latin, Madagascar)
+mg-MG	Malagasy (Madagascar)
+ms	Malay
+ms-BN	Malay (Brunei)
+ms-ID	Malay (Indonesia)
+ms-Latn-MY	Malay (Latin, Malaysia)
+ms-MY	Malay (Malaysia)
+ms-SG	Malay (Singapore)
+ml	Malayalam
+ml-IN	Malayalam (India)
+ml-Mlym-IN	Malayalam (Malayalam, India)
+mt	Maltese
+mt-Latn-MT	Maltese (Latin, Malta)
+mt-MT	Maltese (Malta)
+mni	Manipuri
+mni-Beng	Manipuri (Bangla)
+mni-Beng-IN	Manipuri (Bangla, India)
+mni-IN	Manipuri (India)
+gv	Manx
+gv-IM	Manx (Isle of Man)
+gv-Latn-IM	Manx (Latin, Isle of Man)
+mr	Marathi
+mr-Deva-IN	Marathi (Devanagari, India)
+mr-IN	Marathi (India)
+mas	Masai
+mas-KE	Masai (Kenya)
+mas-Latn-KE	Masai (Latin, Kenya)
+mas-TZ	Masai (Tanzania)
+mzn	Mazanderani
+mzn-Arab-IR	Mazanderani (Arabic, Iran)
+mzn-IR	Mazanderani (Iran)
+mer	Meru
+mer-KE	Meru (Kenya)
+mer-Latn-KE	Meru (Latin, Kenya)
+mgo	Metaʼ
+mgo-CM	Metaʼ (Cameroon)
+mgo-Latn-CM	Metaʼ (Latin, Cameroon)
+mdf	Moksha
+mdf-Cyrl-RU	Moksha (Cyrillic, Russia)
+mdf-RU	Moksha (Russia)
+mn	Mongolian
+mn-Cyrl-MN	Mongolian (Cyrillic, Mongolia)
+mn-MN	Mongolian (Mongolia)
+mfe	Morisyen
+mfe-Latn-MU	Morisyen (Latin, Mauritius)
+mfe-MU	Morisyen (Mauritius)
+mua	Mundang
+mua-CM	Mundang (Cameroon)
+mua-Latn-CM	Mundang (Latin, Cameroon)
+mi	Māori
+mi-Latn-NZ	Māori (Latin, New Zealand)
+mi-NZ	Māori (New Zealand)
+naq	Nama
+naq-Latn-NA	Nama (Latin, Namibia)
+naq-NA	Nama (Namibia)
+ne	Nepali
+ne-Deva-NP	Nepali (Devanagari, Nepal)
+ne-IN	Nepali (India)
+ne-NP	Nepali (Nepal)
+nnh	Ngiemboon
+nnh-CM	Ngiemboon (Cameroon)
+nnh-Latn-CM	Ngiemboon (Latin, Cameroon)
+jgo	Ngomba
+jgo-CM	Ngomba (Cameroon)
+jgo-Latn-CM	Ngomba (Latin, Cameroon)
+yrl	Nheengatu
+yrl-BR	Nheengatu (Brazil)
+yrl-CO	Nheengatu (Colombia)
+yrl-Latn-BR	Nheengatu (Latin, Brazil)
+yrl-VE	Nheengatu (Venezuela)
+pcm	Nigerian Pidgin
+pcm-Latn-NG	Nigerian Pidgin (Latin, Nigeria)
+pcm-NG	Nigerian Pidgin (Nigeria)
+nd	North Ndebele
+nd-Latn-ZW	North Ndebele (Latin, Zimbabwe)
+nd-ZW	North Ndebele (Zimbabwe)
+frr	Northern Frisian
+frr-DE	Northern Frisian (Germany)
+frr-Latn-DE	Northern Frisian (Latin, Germany)
+lrc	Northern Luri
+lrc-Arab-IR	Northern Luri (Arabic, Iran)
+lrc-IR	Northern Luri (Iran)
+lrc-IQ	Northern Luri (Iraq)
+se	Northern Sami
+se-FI	Northern Sami (Finland)
+se-Latn-NO	Northern Sami (Latin, Norway)
+se-NO	Northern Sami (Norway)
+se-SE	Northern Sami (Sweden)
+nso	Northern Sotho
+nso-Latn-ZA	Northern Sotho (Latin, South Africa)
+nso-ZA	Northern Sotho (South Africa)
+no	Norwegian
+no-Latn-NO	Norwegian (Latin, Norway)
+no-NO	Norwegian (Norway)
+nn-NO	Norwegian (Norway, Nynorsk)
+nb	Norwegian Bokmål
+nb-Latn-NO	Norwegian Bokmål (Latin, Norway)
+nb-NO	Norwegian Bokmål (Norway)
+nb-SJ	Norwegian Bokmål (Svalbard & Jan Mayen)
+nn	Norwegian Nynorsk
+nn-Latn-NO	Norwegian Nynorsk (Latin, Norway)
+nn-NO	Norwegian Nynorsk (Norway)
+nus	Nuer
+nus-Latn-SS	Nuer (Latin, South Sudan)
+nus-SS	Nuer (South Sudan)
+nyn	Nyankole
+nyn-Latn-UG	Nyankole (Latin, Uganda)
+nyn-UG	Nyankole (Uganda)
+nqo	N’Ko
+nqo-GN	N’Ko (Guinea)
+nqo-Nkoo-GN	N’Ko (N’Ko, Guinea)
+ann	Obolo
+ann-Latn-NG	Obolo (Latin, Nigeria)
+ann-NG	Obolo (Nigeria)
+oc	Occitan
+oc-FR	Occitan (France)
+oc-Latn-FR	Occitan (Latin, France)
+oc-ES	Occitan (Spain)
+or	Odia
+or-IN	Odia (India)
+or-Orya-IN	Odia (Odia, India)
+om	Oromo
+om-ET	Oromo (Ethiopia)
+om-KE	Oromo (Kenya)
+om-Latn-ET	Oromo (Latin, Ethiopia)
+os	Ossetic
+os-Cyrl-GE	Ossetic (Cyrillic, Georgia)
+os-GE	Ossetic (Georgia)
+os-RU	Ossetic (Russia)
+ps	Pashto
+ps-AF	Pashto (Afghanistan)
+ps-Arab-AF	Pashto (Arabic, Afghanistan)
+ps-PK	Pashto (Pakistan)
+fa	Persian
+fa-AF	Persian (Afghanistan)
+fa-Arab-IR	Persian (Arabic, Iran)
+fa-IR	Persian (Iran)
+pms	Piedmontese
+pms-IT	Piedmontese (Italy)
+pms-Latn-IT	Piedmontese (Latin, Italy)
+pis	Pijin
+pis-Latn-SB	Pijin (Latin, Solomon Islands)
+pis-SB	Pijin (Solomon Islands)
+pl	Polish
+pl-Latn-PL	Polish (Latin, Poland)
+pl-PL	Polish (Poland)
+pt	Portuguese
+pt-AO	Portuguese (Angola)
+pt-BR	Portuguese (Brazil)
+pt-CV	Portuguese (Cape Verde)
+pt-GQ	Portuguese (Equatorial Guinea)
+pt-GW	Portuguese (Guinea-Bissau)
+pt-Latn-BR	Portuguese (Latin, Brazil)
+pt-LU	Portuguese (Luxembourg)
+pt-MO	Portuguese (Macao SAR China)
+pt-MZ	Portuguese (Mozambique)
+pt-PT	Portuguese (Portugal)
+pt-CH	Portuguese (Switzerland)
+pt-ST	Portuguese (São Tomé & Príncipe)
+pt-TL	Portuguese (Timor-Leste)
+pa	Punjabi
+pa-Arab	Punjabi (Arabic)
+pa-Arab-PK	Punjabi (Arabic, Pakistan)
+pa-Guru	Punjabi (Gurmukhi)
+pa-Guru-IN	Punjabi (Gurmukhi, India)
+pa-IN	Punjabi (India)
+pa-PK	Punjabi (Pakistan)
+qu	Quechua
+qu-BO	Quechua (Bolivia)
+qu-EC	Quechua (Ecuador)
+qu-Latn-PE	Quechua (Latin, Peru)
+qu-PE	Quechua (Peru)
+raj	Rajasthani
+raj-Deva-IN	Rajasthani (Devanagari, India)
+raj-IN	Rajasthani (India)
+ro	Romanian
+ro-Latn-RO	Romanian (Latin, Romania)
+ro-MD	Romanian (Moldova)
+ro-RO	Romanian (Romania)
+rm	Romansh
+rm-Latn-CH	Romansh (Latin, Switzerland)
+rm-CH	Romansh (Switzerland)
+rof	Rombo
+rof-Latn-TZ	Rombo (Latin, Tanzania)
+rof-TZ	Rombo (Tanzania)
+rn	Rundi
+rn-BI	Rundi (Burundi)
+rn-Latn-BI	Rundi (Latin, Burundi)
+ru	Russian
+ru-BY	Russian (Belarus)
+ru-Cyrl-RU	Russian (Cyrillic, Russia)
+ru-KZ	Russian (Kazakhstan)
+ru-KG	Russian (Kyrgyzstan)
+ru-MD	Russian (Moldova)
+ru-RU	Russian (Russia)
+ru-UA	Russian (Ukraine)
+rwk	Rwa
+rwk-Latn-TZ	Rwa (Latin, Tanzania)
+rwk-TZ	Rwa (Tanzania)
+saq	Samburu
+saq-KE	Samburu (Kenya)
+saq-Latn-KE	Samburu (Latin, Kenya)
+sg	Sango
+sg-CF	Sango (Central African Republic)
+sg-Latn-CF	Sango (Latin, Central African Republic)
+sbp	Sangu
+sbp-Latn-TZ	Sangu (Latin, Tanzania)
+sbp-TZ	Sangu (Tanzania)
+sa	Sanskrit
+sa-Deva-IN	Sanskrit (Devanagari, India)
+sa-IN	Sanskrit (India)
+sat	Santali
+sat-IN	Santali (India)
+sat-Olck	Santali (Ol Chiki)
+sat-Olck-IN	Santali (Ol Chiki, India)
+sc	Sardinian
+sc-IT	Sardinian (Italy)
+sc-Latn-IT	Sardinian (Latin, Italy)
+gd	Scottish Gaelic
+gd-Latn-GB	Scottish Gaelic (Latin, United Kingdom)
+gd-GB	Scottish Gaelic (United Kingdom)
+seh	Sena
+seh-Latn-MZ	Sena (Latin, Mozambique)
+seh-MZ	Sena (Mozambique)
+sr	Serbian
+sr-BA	Serbian (Bosnia & Herzegovina)
+sr-Cyrl	Serbian (Cyrillic)
+sr-Cyrl-BA	Serbian (Cyrillic, Bosnia & Herzegovina)
+sr-Cyrl-XK	Serbian (Cyrillic, Kosovo)
+sr-Cyrl-ME	Serbian (Cyrillic, Montenegro)
+sr-Cyrl-RS	Serbian (Cyrillic, Serbia)
+sr-Latn	Serbian (Latin)
+sr-Latn-BA	Serbian (Latin, Bosnia & Herzegovina)
+sr-Latn-XK	Serbian (Latin, Kosovo)
+sr-Latn-ME	Serbian (Latin, Montenegro)
+sr-Latn-RS	Serbian (Latin, Serbia)
+sr-ME	Serbian (Montenegro)
+sr-CS	Serbian (Serbia and Montenegro)
+sr-RS	Serbian (Serbia)
+ksb	Shambala
+ksb-Latn-TZ	Shambala (Latin, Tanzania)
+ksb-TZ	Shambala (Tanzania)
+shn	Shan
+shn-MM	Shan (Myanmar (Burma))
+shn-Mymr-MM	Shan (Myanmar, Myanmar (Burma))
+shn-TH	Shan (Thailand)
+sn	Shona
+sn-Latn-ZW	Shona (Latin, Zimbabwe)
+sn-ZW	Shona (Zimbabwe)
+ii	Sichuan Yi
+ii-CN	Sichuan Yi (China)
+ii-Yiii-CN	Sichuan Yi (Yi, China)
+scn	Sicilian
+scn-IT	Sicilian (Italy)
+scn-Latn-IT	Sicilian (Latin, Italy)
+szl	Silesian
+szl-Latn-PL	Silesian (Latin, Poland)
+szl-PL	Silesian (Poland)
+sd	Sindhi
+sd-Arab	Sindhi (Arabic)
+sd-Arab-PK	Sindhi (Arabic, Pakistan)
+sd-Deva	Sindhi (Devanagari)
+sd-Deva-IN	Sindhi (Devanagari, India)
+sd-IN	Sindhi (India)
+sd-PK	Sindhi (Pakistan)
+si	Sinhala
+si-Sinh-LK	Sinhala (Sinhala, Sri Lanka)
+si-LK	Sinhala (Sri Lanka)
+sms	Skolt Sami
+sms-FI	Skolt Sami (Finland)
+sms-Latn-FI	Skolt Sami (Latin, Finland)
+sk	Slovak
+sk-Latn-SK	Slovak (Latin, Slovakia)
+sk-SK	Slovak (Slovakia)
+sl	Slovenian
+sl-Latn-SI	Slovenian (Latin, Slovenia)
+sl-SI	Slovenian (Slovenia)
+xog	Soga
+xog-Latn-UG	Soga (Latin, Uganda)
+xog-UG	Soga (Uganda)
+so	Somali
+so-DJ	Somali (Djibouti)
+so-ET	Somali (Ethiopia)
+so-KE	Somali (Kenya)
+so-Latn-SO	Somali (Latin, Somalia)
+so-SO	Somali (Somalia)
+st	Southern Sotho
+st-Latn-ZA	Southern Sotho (Latin, South Africa)
+st-LS	Southern Sotho (Lesotho)
+st-ZA	Southern Sotho (South Africa)
+es	Spanish
+es-AR	Spanish (Argentina)
+es-BZ	Spanish (Belize)
+es-BO	Spanish (Bolivia)
+es-BR	Spanish (Brazil)
+es-IC	Spanish (Canary Islands)
+es-EA	Spanish (Ceuta & Melilla)
+es-CL	Spanish (Chile)
+es-CO	Spanish (Colombia)
+es-CR	Spanish (Costa Rica)
+es-CU	Spanish (Cuba)
+es-DO	Spanish (Dominican Republic)
+es-EC	Spanish (Ecuador)
+es-SV	Spanish (El Salvador)
+es-GQ	Spanish (Equatorial Guinea)
+es-GT	Spanish (Guatemala)
+es-HN	Spanish (Honduras)
+es-419	Spanish (Latin America)
+es-Latn-ES	Spanish (Latin, Spain)
+es-MX	Spanish (Mexico)
+es-NI	Spanish (Nicaragua)
+es-PA	Spanish (Panama)
+es-PY	Spanish (Paraguay)
+es-PE	Spanish (Peru)
+es-PH	Spanish (Philippines)
+es-PR	Spanish (Puerto Rico)
+es-ES	Spanish (Spain)
+es-US	Spanish (United States)
+es-UY	Spanish (Uruguay)
+es-VE	Spanish (Venezuela)
+zgh	Standard Moroccan Tamazight
+zgh-MA	Standard Moroccan Tamazight (Morocco)
+zgh-Tfng-MA	Standard Moroccan Tamazight (Tifinagh, Morocco)
+su	Sundanese
+su-ID	Sundanese (Indonesia)
+su-Latn	Sundanese (Latin)
+su-Latn-ID	Sundanese (Latin, Indonesia)
+sw	Swahili
+sw-CD	Swahili (Congo - Kinshasa)
+sw-KE	Swahili (Kenya)
+sw-Latn-TZ	Swahili (Latin, Tanzania)
+sw-TZ	Swahili (Tanzania)
+sw-UG	Swahili (Uganda)
+csw	Swampy Cree
+csw-CA	Swampy Cree (Canada)
+csw-Cans-CA	Swampy Cree (Unified Canadian Aboriginal Syllabics, Canada)
+sv	Swedish
+sv-FI	Swedish (Finland)
+sv-Latn-SE	Swedish (Latin, Sweden)
+sv-SE	Swedish (Sweden)
+sv-AX	Swedish (Åland Islands)
+gsw	Swiss German
+gsw-FR	Swiss German (France)
+gsw-Latn-CH	Swiss German (Latin, Switzerland)
+gsw-LI	Swiss German (Liechtenstein)
+gsw-CH	Swiss German (Switzerland)
+syr	Syriac
+syr-IQ	Syriac (Iraq)
+syr-SY	Syriac (Syria)
+syr-Syrc-IQ	Syriac (Syriac, Iraq)
+shi	Tachelhit
+shi-Latn	Tachelhit (Latin)
+shi-Latn-MA	Tachelhit (Latin, Morocco)
+shi-MA	Tachelhit (Morocco)
+shi-Tfng	Tachelhit (Tifinagh)
+shi-Tfng-MA	Tachelhit (Tifinagh, Morocco)
+dav	Taita
+dav-KE	Taita (Kenya)
+dav-Latn-KE	Taita (Latin, Kenya)
+tg	Tajik
+tg-Cyrl-TJ	Tajik (Cyrillic, Tajikistan)
+tg-TJ	Tajik (Tajikistan)
+ta	Tamil
+ta-IN	Tamil (India)
+ta-MY	Tamil (Malaysia)
+ta-SG	Tamil (Singapore)
+ta-LK	Tamil (Sri Lanka)
+ta-Taml-IN	Tamil (Tamil, India)
+twq	Tasawaq
+twq-Latn-NE	Tasawaq (Latin, Niger)
+twq-NE	Tasawaq (Niger)
+tt	Tatar
+tt-Cyrl-RU	Tatar (Cyrillic, Russia)
+tt-RU	Tatar (Russia)
+te	Telugu
+te-IN	Telugu (India)
+te-Telu-IN	Telugu (Telugu, India)
+teo	Teso
+teo-KE	Teso (Kenya)
+teo-Latn-UG	Teso (Latin, Uganda)
+teo-UG	Teso (Uganda)
+th	Thai
+th-Thai-TH	Thai (Thai, Thailand)
+th-TH	Thai (Thailand)
+th-TH-u-nu-thai-x-lvariant-TH	Thai (Thailand, TH, Thai Digits)
+bo	Tibetan
+bo-CN	Tibetan (China)
+bo-IN	Tibetan (India)
+bo-Tibt-CN	Tibetan (Tibetan, China)
+ti	Tigrinya
+ti-ER	Tigrinya (Eritrea)
+ti-ET	Tigrinya (Ethiopia)
+ti-Ethi-ET	Tigrinya (Ethiopic, Ethiopia)
+tok	Toki Pona
+tok-Latn-001	Toki Pona (Latin, world)
+tok-001	Toki Pona (world)
+to	Tongan
+to-Latn-TO	Tongan (Latin, Tonga)
+to-TO	Tongan (Tonga)
+tn	Tswana
+tn-BW	Tswana (Botswana)
+tn-Latn-ZA	Tswana (Latin, South Africa)
+tn-ZA	Tswana (South Africa)
+tr	Turkish
+tr-CY	Turkish (Cyprus)
+tr-Latn-TR	Turkish (Latin, Türkiye)
+tr-TR	Turkish (Türkiye)
+tk	Turkmen
+tk-Latn-TM	Turkmen (Latin, Turkmenistan)
+tk-TM	Turkmen (Turkmenistan)
+tyv	Tuvinian
+tyv-Cyrl-RU	Tuvinian (Cyrillic, Russia)
+tyv-RU	Tuvinian (Russia)
+uk	Ukrainian
+uk-Cyrl-UA	Ukrainian (Cyrillic, Ukraine)
+uk-UA	Ukrainian (Ukraine)
+hsb	Upper Sorbian
+hsb-DE	Upper Sorbian (Germany)
+hsb-Latn-DE	Upper Sorbian (Latin, Germany)
+ur	Urdu
+ur-Arab-PK	Urdu (Arabic, Pakistan)
+ur-IN	Urdu (India)
+ur-PK	Urdu (Pakistan)
+ug	Uyghur
+ug-Arab-CN	Uyghur (Arabic, China)
+ug-CN	Uyghur (China)
+uz	Uzbek
+uz-AF	Uzbek (Afghanistan)
+uz-Arab	Uzbek (Arabic)
+uz-Arab-AF	Uzbek (Arabic, Afghanistan)
+uz-Cyrl	Uzbek (Cyrillic)
+uz-Cyrl-UZ	Uzbek (Cyrillic, Uzbekistan)
+uz-Latn	Uzbek (Latin)
+uz-Latn-UZ	Uzbek (Latin, Uzbekistan)
+uz-UZ	Uzbek (Uzbekistan)
+vai	Vai
+vai-Latn	Vai (Latin)
+vai-Latn-LR	Vai (Latin, Liberia)
+vai-LR	Vai (Liberia)
+vai-Vaii	Vai (Vai)
+vai-Vaii-LR	Vai (Vai, Liberia)
+vec	Venetian
+vec-IT	Venetian (Italy)
+vec-Latn-IT	Venetian (Latin, Italy)
+vi	Vietnamese
+vi-Latn-VN	Vietnamese (Latin, Vietnam)
+vi-VN	Vietnamese (Vietnam)
+vun	Vunjo
+vun-Latn-TZ	Vunjo (Latin, Tanzania)
+vun-TZ	Vunjo (Tanzania)
+wae	Walser
+wae-Latn-CH	Walser (Latin, Switzerland)
+wae-CH	Walser (Switzerland)
+cy	Welsh
+cy-Latn-GB	Welsh (Latin, United Kingdom)
+cy-GB	Welsh (United Kingdom)
+fy	Western Frisian
+fy-Latn-NL	Western Frisian (Latin, Netherlands)
+fy-NL	Western Frisian (Netherlands)
+wo	Wolof
+wo-Latn-SN	Wolof (Latin, Senegal)
+wo-SN	Wolof (Senegal)
+xh	Xhosa
+xh-Latn-ZA	Xhosa (Latin, South Africa)
+xh-ZA	Xhosa (South Africa)
+sah	Yakut
+sah-Cyrl-RU	Yakut (Cyrillic, Russia)
+sah-RU	Yakut (Russia)
+yav	Yangben
+yav-CM	Yangben (Cameroon)
+yav-Latn-CM	Yangben (Latin, Cameroon)
+yi	Yiddish
+yi-Hebr-UA	Yiddish (Hebrew, Ukraine)
+yi-UA	Yiddish (Ukraine)
+yo	Yoruba
+yo-BJ	Yoruba (Benin)
+yo-Latn-NG	Yoruba (Latin, Nigeria)
+yo-NG	Yoruba (Nigeria)
+dje	Zarma
+dje-Latn-NE	Zarma (Latin, Niger)
+dje-NE	Zarma (Niger)
+za	Zhuang
+za-CN	Zhuang (China)
+za-Latn-CN	Zhuang (Latin, China)
+zu	Zulu
+zu-Latn-ZA	Zulu (Latin, South Africa)
+zu-ZA	Zulu (South Africa)

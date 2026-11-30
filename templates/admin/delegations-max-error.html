@@ -1,0 +1,6 @@
+{% macro delegations_max_error(message: str) %}
+
+{# Both the answer to every policy save and its initial state: empty and hidden, or the validation message. #}
+<span class="invalid-feedback d-block" id="dlg-max-error" role="alert"{% if message.is_empty() %} hidden{% endif %}>{% if message.is_empty() %}Enter a number from 1 to 365.{% else %}{{ message }}{% endif %}</span>
+{% endmacro %}
+{{ delegations_max_error(message = message) }}

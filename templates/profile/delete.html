@@ -1,0 +1,80 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% call layout::layout(
+    title = "Delete account",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  {% if let Some(current_user) = page.current_user %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "delete", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Delete account</h1>
+        <p class="profile-shell-subtitle">{{ current_user.login }}</p>
+      </header>
+
+      {% if let Some(notice) = notice %}
+        <div class="alert alert-info">{{ notice }}</div>
+      {% endif %}
+      {# The Java page has an `error` param nothing ever sets: nothing to print. #}
+
+      <section class="card card-body">
+        {% if classification.is_blocked() %}
+          <div class="alert alert-warning">
+            You are the only admin, and nobody can take over: every other member is suspended. Unsuspend someone
+            on the Users page first, then delete your account.
+          </div>
+        {% else %}
+        <form class="form" method="post" action="/profile/delete">
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+
+          <div class="alert alert-info">
+            {% if classification.is_delete_org() %}
+              You are the only member — the organization and all its data will be deleted with your account.
+            {% else if classification.is_leave() %}
+              Your account and its data will be removed from this organization.
+            {% else %}
+              You are the only admin. Pick a successor before deleting your account.
+            {% endif %}
+          </div>
+
+          {% if classification.is_promote_admin() %}
+            <div class="field">
+              <label class="form-label" for="successor">New admin</label>
+              <select class="form-select" id="successor" name="successor" required>
+                <option value="">— pick a successor —</option>
+                {% for m in classification.candidates.iter() %}
+                  <option value="{{ m.0 }}">
+                    {% if m.2.is_empty() %}
+                      {{ m.1 }}
+                    {% else %}
+                      {{ m.2 }} ({{ m.1 }})
+                    {% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endif %}
+
+          <div class="field">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-control" id="password" name="password" type="password"
+                   autocomplete="current-password" required />
+          </div>
+
+          <div class="field">
+            <label class="form-label" for="confirm">Type DELETE to confirm</label>
+            <input class="form-control" id="confirm" name="confirm" type="text"
+                   autocomplete="off" required pattern="DELETE" />
+          </div>
+
+          <button class="btn btn-danger w-100" type="submit">Delete my account</button>
+        </form>
+        {% endif %}
+      </section>
+    </div>
+  </main>
+  {% endif %}
+{% endcall %}

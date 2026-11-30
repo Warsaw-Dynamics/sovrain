@@ -1,0 +1,26 @@
+{% import "layout.html" as layout %}
+{% call layout::layout(title = "Verify MEK", csrf_token = page.csrf_token) %}
+  <main class="admin-main">
+    <header class="page-header">
+      <div class="page-header-top">
+        <div class="page-header-text">
+          <h1 class="page-header-title">Verify the escrowed master key</h1>
+          <div class="page-header-meta"><span>Paste your escrowed key. It is compared against the live key and never displayed.</span></div>
+        </div>
+      </div>
+    </header>
+    {% if checked %}
+      {% if matched %}
+        <div class="alert alert-success" role="status">Match — your escrowed key is the live key.</div>
+      {% else %}
+        <div class="alert alert-danger" role="alert">MISMATCH — the pasted key is not the live key.</div>
+      {% endif %}
+    {% endif %}
+    <form method="post" action="/admin/service-mek/verify">
+      <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+      <label for="mekHex">Escrowed master encryption key (hex)</label>
+      <textarea id="mekHex" name="mekHex" rows="3"></textarea>
+      <button class="btn btn-primary" type="submit">Verify</button>
+    </form>
+  </main>
+{% endcall %}

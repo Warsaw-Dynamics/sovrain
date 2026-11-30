@@ -1,0 +1,64 @@
+{% import "partials/table/th-sort.html" as th_sort %}
+{% import "partials/table/footer.html" as footer %}
+{% macro groups_region(view, groups_use_two_step: bool = true) %}
+
+{# data-filter tells group-picking.js when a swap brought a different filter (the selection is
+     dropped then); data-selectable is how many matching groups "Select all" would pick. #}
+<div id="groups-region" data-groups-region data-filter="{{ view.kind }}|{{ view.q }}"
+     data-selectable="{{ view.selectable }}">
+  <div class="table-responsive table-card">
+  <table class="table">
+    <thead>
+      <tr>
+        <th class="table-check"><input type="checkbox" data-bulk-page aria-label="Select all groups on this page" /></th>
+        {{ th_sort::th_sort(sort = view.sort, key = "name", label = "Name", url = "/admin/groups", region_id = "groups-region", form_selector = Some("#groups-form")) }}
+        <th>Description</th>
+        {{ th_sort::th_sort(sort = view.sort, key = "members", label = "Members", url = "/admin/groups", region_id = "groups-region", form_selector = Some("#groups-form")) }}
+        <th>Flags</th>
+        {{ th_sort::th_sort(sort = view.sort, key = "created", label = "Created", url = "/admin/groups", region_id = "groups-region", form_selector = Some("#groups-form")) }}
+        <th class="text-end text-nowrap">&nbsp;</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if view.rows.is_empty() %}
+        <tr><td colspan="7" class="table-empty">No groups match.</td></tr>
+      {% else %}
+        {% for item in view.rows.iter() %}
+          {% let g = item.group %}
+          <tr>
+            <td class="table-check">
+              {% if item.is_selectable() %}
+                <input type="checkbox" data-bulk-check value="{{ g.id }}" data-name="{{ g.name }}"
+                       aria-label="Select {{ g.name }}" />
+              {% endif %}
+            </td>
+            <td><a class="table-row-link" href="/admin/groups/{{ g.id }}">{{ g.name }}</a></td>
+            <td>{{ item.description() }}</td>
+            <td>{{ item.member_count }}</td>
+            <td>
+              {% if g.system || g.default_group || g.require_two_step %}
+                <span class="chips">
+                  {% if g.system %}<span class="chip">system</span>{% endif %}
+                  {% if g.default_group %}<span class="chip">default</span>{% endif %}
+                  {% if g.require_two_step %}
+                    <span class="chip {% if !*groups_use_two_step %}chip-idle{% endif %}" title="{% if *groups_use_two_step %}Members must use two-step sign-in{% else %}Not used under the current policy{% endif %}">2FA</span>
+                  {% endif %}
+                </span>
+              {% else %}
+                &mdash;
+              {% endif %}
+            </td>
+            <td class="font-monospace">{{ item.created() }}</td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-ghost btn-sm" href="/admin/groups/{{ g.id }}">{% if g.system %}View{% else %}Edit{% endif %}</a>
+            </td>
+          </tr>
+        {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+  </div>
+  {{ footer::footer(sort = view.sort, paging = view.page, url = "/admin/groups", region_id = "groups-region", form_selector = Some("#groups-form")) }}
+</div>
+{% endmacro %}
+{{ groups_region(view = view, groups_use_two_step = groups_use_two_step) }}

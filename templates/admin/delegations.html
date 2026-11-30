@@ -1,0 +1,219 @@
+{% import "layout.html" as layout %}
+{% import "partials/admin-nav.html" as admin_nav %}
+{% import "admin/save-indicator.html" as save_indicator %}
+{% import "admin/delegations-revoke-all-region.html" as delegations_revoke_all_region %}
+{% import "admin/delegations-max-error.html" as delegations_max_error %}
+{% import "admin/delegations-protected-region.html" as delegations_protected_region %}
+{% import "admin/delegations-apps-count.html" as delegations_apps_count %}
+{% import "admin/delegations-apps-region.html" as delegations_apps_region %}
+{% import "admin/delegations-pending-region.html" as delegations_pending_region %}
+{% import "admin/delegations-list-region.html" as delegations_list_region %}
+{% import "admin/delegations-events-region.html" as delegations_events_region %}
+{% call layout::layout(title = "Delegations", current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
+  {% if let Some(current_user) = page.current_user %}
+  <div class="admin">
+    {{ admin_nav::admin_nav(active = "delegations", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    <main class="admin-main">
+      <div class="panel-head">
+        <div>
+          <h1 class="panel-title">Delegations</h1>
+          <p class="panel-lede">Let one user sign in to an application as another. The application sees only the owner; the audit log records who really signed in.</p>
+          <p class="small text-muted m-0">Times in {{ current_user.timezone }}, from your <a href="/profile">profile</a>.</p>
+        </div>
+        <div class="cluster">
+          <button class="btn btn-primary btn-sm btn-busy" type="button" data-new{% if self.off() %} disabled{% endif %}
+                  hx-get="/admin/delegations/new" hx-target="#dlg-share-body" hx-swap="innerHTML" hx-disable="this">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            <span data-busy-idle>New delegation</span>
+            <span data-busy-label>Loading&hellip;</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="alert alert-warning" data-off-alert{% if !self.off() %} hidden{% endif %} role="status">
+        Delegation is off. Nothing can be created and existing delegations do not work at sign-in.
+      </div>
+      {{ delegations_revoke_all_region::delegations_revoke_all_region(revocable = revocable, off = self.off()) }}
+
+      <section class="card card-body dlg-policy" id="dlg-policy">
+        <h2 class="card-title dlg-heading">Policy</h2>
+        {% if unsaved %}
+          {# Back from the sign-in a looser policy asked for. A plain post, so the page reloads without it. #}
+          <form class="alert alert-warning" role="status" method="post" action="/admin/delegations/policy">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            <input type="hidden" name="mode" value="{{ policy.mode.name() }}" />
+            <input type="hidden" name="maxDays" value="{{ policy.max_days }}" />
+            {% if policy.require_mfa %}<input type="hidden" name="requireMfa" value="1" />{% endif %}
+            {% if policy.notify_owner %}<input type="hidden" name="notifyOwner" value="1" />{% endif %}
+            {% if policy.actor_claim %}<input type="hidden" name="actorClaim" value="1" />{% endif %}
+            Signed in again. The policy below is not saved yet.
+            <button type="submit" class="btn btn-primary btn-sm">Save</button>
+          </form>
+        {% endif %}
+        <form class="dlg-policy" id="dlg-policy-form" novalidate
+              hx-post="/admin/delegations/policy" hx-trigger="submit" hx-target="#dlg-max-error" hx-swap="outerHTML">
+          <div class="field" data-save-scope data-mode-scope>
+            <span class="form-label" id="dlg-mode-label">Who can create delegations {{ save_indicator::save_indicator() }}</span>
+            <div class="btn-group" role="group" aria-labelledby="dlg-mode-label" data-mode-group>
+              {% for option in crate::web::delegation::MODES %}
+                <button class="btn btn-sm" type="button" data-mode="{{ option.mode.name() }}" data-hint="{{ option.hint }}"
+                        aria-pressed="{{ self.pressed(option.mode) }}"
+                        hx-post="/admin/delegations/policy" hx-vals="{&quot;mode&quot;:&quot;{{ option.mode.name() }}&quot;}"
+                        hx-include="#dlg-policy-form" hx-target="#dlg-max-error" hx-swap="outerHTML">{{ option.label }}</button>
+              {% endfor %}
+            </div>
+            <span class="form-text" data-mode-hint>{{ self.mode_hint() }}</span>
+          </div>
+          <div class="dlg-policy-opts {% if self.off() %}dlg-dim{% endif %}" data-opts>
+            <div class="field" data-save-scope>
+              <label class="form-label" for="dlg-max">Max duration (days) {{ save_indicator::save_indicator() }}</label>
+              <input class="form-control dlg-days" id="dlg-max" name="maxDays" type="number" min="1" max="365" value="{{ policy.max_days }}"
+                     hx-post="/admin/delegations/policy" hx-trigger="input changed delay:600ms"
+                     hx-include="#dlg-policy-form" hx-target="#dlg-max-error" hx-swap="outerHTML" />
+              {{ delegations_max_error::delegations_max_error(message = "") }}
+            </div>
+            <div data-save-scope>
+              <label class="form-check form-switch">
+                <input type="checkbox" name="requireMfa" value="1"{{ policy.require_mfa|attr("checked") }}
+                       hx-post="/admin/delegations/policy" hx-trigger="change"
+                       hx-include="#dlg-policy-form" hx-target="#dlg-max-error" hx-swap="outerHTML" />
+                <span>Require 2FA in the delegate&rsquo;s session {{ save_indicator::save_indicator() }}</span>
+              </label>
+            </div>
+            <div data-save-scope>
+              <label class="form-check form-switch">
+                <input type="checkbox" name="notifyOwner" value="1"{{ policy.notify_owner|attr("checked") }}
+                       hx-post="/admin/delegations/policy" hx-trigger="change"
+                       hx-include="#dlg-policy-form" hx-target="#dlg-max-error" hx-swap="outerHTML" />
+                <span>Email the owner on every sign-in as them {{ save_indicator::save_indicator() }}</span>
+              </label>
+            </div>
+            <div data-save-scope>
+              <label class="form-check form-switch">
+                <input type="checkbox" name="actorClaim" value="1"{{ policy.actor_claim|attr("checked") }}
+                       hx-post="/admin/delegations/policy" hx-trigger="change"
+                       hx-include="#dlg-policy-form" hx-target="#dlg-max-error" hx-swap="outerHTML" />
+                <span>Add actor claim (OIDC <code class="code-inline">act</code>) or attribute (SAML <code class="code-inline">actor</code>) for apps {{ save_indicator::save_indicator() }}</span>
+              </label>
+            </div>
+          </div>
+        </form>
+        <div class="dlg-policy-opts {% if self.off() %}dlg-dim{% endif %}">
+          <div class="field" data-save-scope data-prot-scope>
+            <span class="form-label">Never share accounts of members of {{ save_indicator::save_indicator() }}</span>
+            {{ delegations_protected_region::delegations_protected_region(protected_groups = protected_groups) }}
+            <span class="form-text">Groups with sensitive access, for example app admins. Their members can&rsquo;t share their accounts, and admins can&rsquo;t create delegations for them.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card card-body {% if self.off() %}dlg-dim{% endif %}" id="dlg-apps-card">
+        <h2 class="card-title dlg-heading">Applications {{ delegations_apps_count::delegations_apps_count(count = app_count) }}</h2>
+        <p class="small text-muted">Delegation works only for apps where it is switched on. SCIM-only apps are not listed: nobody signs in to them through the IdP.</p>
+        <div class="dlg-list">
+          <form id="dlg-apps-form" method="get" action="/admin/delegations"
+                hx-get="/admin/delegations" hx-target="#dlg-apps-region" hx-swap="outerHTML"
+                hx-trigger="input[target.type=='search'] delay:300ms, change[target.type!='search']">
+            <input type="hidden" name="region" value="apps" />
+            <div class="toolbar">
+              <div class="toolbar-group toolbar-search">
+                <input class="form-control" type="search" name="q" placeholder="Search applications" aria-label="Search applications" />
+              </div>
+              <div class="segmented" role="group" aria-label="Filter by delegation">
+                <label class="segmented-item"><input type="radio" name="allowed" value="" checked /><span data-label="All">All</span></label>
+                <label class="segmented-item"><input type="radio" name="allowed" value="allowed" /><span data-label="Allowed">Allowed</span></label>
+                <label class="segmented-item"><input type="radio" name="allowed" value="off" /><span data-label="Not allowed">Not allowed</span></label>
+              </div>
+            </div>
+          </form>
+          {{ delegations_apps_region::delegations_apps_region(panel = apps) }}
+        </div>
+      </section>
+
+      <section class="card card-body" id="dlg-pending-card"{% if !self.shows_pending() %} hidden{% endif %}>
+        <h2 class="card-title dlg-heading">Pending approvals <span class="badge text-bg-warning badge-sm" id="dlg-pending-count">{{ pending.pending_total }}</span></h2>
+        <div class="dlg-list">
+          <form id="dlg-pending-form" method="get" action="/admin/delegations"
+                hx-get="/admin/delegations" hx-target="#dlg-pending-region" hx-swap="outerHTML"
+                hx-trigger="input changed delay:300ms from:#dlg-pending-q">
+            <input type="hidden" name="region" value="pending" />
+            <div class="toolbar">
+              <div class="toolbar-group toolbar-search">
+                <input class="form-control" id="dlg-pending-q" type="search" name="q" placeholder="Search owner, delegate or app" aria-label="Search pending approvals" />
+              </div>
+              <div class="toolbar-grow" data-error-scope>
+                <span class="small text-muted" data-sel-count>0 selected</span>
+                <button class="btn btn-primary btn-sm btn-busy" type="button" data-bulk disabled
+                        data-error="Could not update. Try again."
+                        hx-post="/admin/delegations/bulk" hx-vals="{&quot;action&quot;:&quot;approve&quot;}" hx-include="#dlg-pending-form"
+                        hx-swap="none" hx-disable="this">
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  <span data-busy-idle>Approve selected</span>
+                  <span data-busy-label>Approving&hellip;</span>
+                </button>
+                <button class="btn btn-ghost btn-sm btn-busy" type="button" data-bulk disabled
+                        data-error="Could not update. Try again."
+                        hx-post="/admin/delegations/bulk" hx-vals="{&quot;action&quot;:&quot;reject&quot;}" hx-include="#dlg-pending-form"
+                        hx-swap="none" hx-disable="this">
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  <span data-busy-idle>Reject selected</span>
+                  <span data-busy-label>Rejecting&hellip;</span>
+                </button>
+              </div>
+            </div>
+            {{ delegations_pending_region::delegations_pending_region(panel = pending.panel, pending_total = pending.pending_total, selected = pending.selected, kept = pending.kept) }}
+          </form>
+        </div>
+      </section>
+
+      <section class="card card-body">
+        <h2 class="card-title dlg-heading dlg-title">All delegations</h2>
+        <div class="dlg-list">
+          <form id="dlg-list-form" method="get" action="/admin/delegations"
+                hx-get="/admin/delegations" hx-target="#dlg-list-region" hx-swap="outerHTML" hx-push-url="true"
+                hx-include="#dlg-list-sort"
+                hx-trigger="input[target.type=='search'] delay:300ms, change[target.type!='search']">
+            <input type="hidden" name="region" value="list" />
+            <div class="toolbar">
+              <div class="toolbar-group toolbar-search">
+                <input class="form-control" type="search" name="q" value="{{ list.query.q }}" placeholder="Search by owner, delegate or application" aria-label="Search delegations" />
+              </div>
+              <div class="toolbar-group">
+                <select class="form-select js-searchable" name="app" data-placeholder="All applications" data-empty-option aria-label="Filter by application">
+                  <option value="">All applications</option>
+                  {% for app in all_apps %}
+                    <option value="{{ app.id }}"{% if list.query.has_app(app.id) %} selected{% endif %}>{{ app.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="segmented" role="group" aria-label="Filter by state">
+                <label class="segmented-item"><input type="radio" name="state" value=""{% if list.query.state_name() == "" %} checked{% endif %} /><span data-label="All">All</span></label>
+                <label class="segmented-item"><input type="radio" name="state" value="ACTIVE"{% if list.query.state_name() == "ACTIVE" %} checked{% endif %} /><span data-label="Active">Active</span></label>
+                <label class="segmented-item"><input type="radio" name="state" value="SCHEDULED"{% if list.query.state_name() == "SCHEDULED" %} checked{% endif %} /><span data-label="Scheduled">Scheduled</span></label>
+                <label class="segmented-item"><input type="radio" name="state" value="PENDING"{% if list.query.state_name() == "PENDING" %} checked{% endif %} /><span data-label="Pending">Pending</span></label>
+                <label class="segmented-item"><input type="radio" name="state" value="EXPIRED"{% if list.query.state_name() == "EXPIRED" %} checked{% endif %} /><span data-label="Expired">Expired</span></label>
+                <label class="segmented-item"><input type="radio" name="state" value="REVOKED"{% if list.query.state_name() == "REVOKED" %} checked{% endif %} /><span data-label="Revoked">Revoked</span></label>
+                <label class="segmented-item"><input type="radio" name="state" value="REJECTED"{% if list.query.state_name() == "REJECTED" %} checked{% endif %} /><span data-label="Rejected">Rejected</span></label>
+              </div>
+            </div>
+          </form>
+          {{ delegations_list_region::delegations_list_region(panel = list.panel, query = list.query) }}
+        </div>
+      </section>
+
+      <section class="card card-body">
+        <h2 class="card-title dlg-heading">Recent delegation events</h2>
+        {{ delegations_events_region::delegations_events_region(events = events) }}
+      </section>
+
+      <dialog class="modal dlg-dialog" id="dlg-share" aria-label="New delegation">
+        <div id="dlg-share-body"></div>
+      </dialog>
+    </main>
+  </div>
+  <link rel="stylesheet" href="/tom-select/tom-select.css" />
+  <script defer src="/tom-select/tom-select.complete.min.js"></script>
+  <script defer src="/delegations.js"></script>
+  <script defer src="/delegations-admin.js"></script>
+  {% endif %}
+{% endcall %}

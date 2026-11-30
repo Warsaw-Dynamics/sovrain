@@ -1,0 +1,43 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% import "partials/api-grant-table.html" as api_grant_table %}
+{% call layout::layout(
+    title = "API access",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "api-access", shared_accounts_link = page.shared_accounts_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">API access</h1>
+        <p class="profile-shell-subtitle">
+          Scripts and tools you have allowed to use the admin API as you.
+        </p>
+      </header>
+
+      {% if grants.is_empty() %}
+        <section class="card card-body">
+          {% if admin %}
+            <p class="small text-muted m-0">
+              Nothing yet. Run <code>idp-token login</code> in a terminal and approve the request here.
+            </p>
+          {% else %}
+            <p class="small text-muted m-0">
+              API access needs admin rights in this organization. Ask an administrator if you need it.
+            </p>
+          {% endif %}
+        </section>
+      {% else %}
+        <section>
+          {{ api_grant_table::api_grant_table(grants = grants, csrf_token = page.csrf_token, base = "/profile/api-access") }}
+          <p class="small text-muted">
+            Revoking stops the script at its next call. A grant ends after 30 days unused, and after
+            90 days in any case.
+          </p>
+        </section>
+      {% endif %}
+    </div>
+  </main>
+{% endcall %}

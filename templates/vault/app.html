@@ -1,0 +1,22 @@
+{% import "layout.html" as layout %}
+{% call layout::layout(
+    title = "Passwords",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  {% if let Some(current_user) = page.current_user %}
+  <main class="vault" id="vault-app" data-login="{{ current_user.login }}">
+    <header class="vault__header">
+      <h1 class="vault__title">Passwords</h1>
+      <p class="vault__subtitle">Shared with the people and groups you choose, encrypted in this browser.</p>
+    </header>
+    <div class="vault__body" data-vault-root>
+      <p class="small text-muted">Loading…</p>
+    </div>
+    <footer class="small text-muted"><a class="link-secondary" href="/vault/notices">Third-party notices</a></footer>
+    <noscript><div class="alert alert-warning">The password manager runs in the browser and needs JavaScript.</div></noscript>
+  </main>
+  <script src="/hash-wasm-argon2-4.12.0.min.js"></script>
+  <script type="module" src="/vault/app.js"></script>
+  {% endif %}
+{% endcall %}

@@ -1,0 +1,10 @@
+{% import "auth/fragments/method-target.html" as method_target %}
+{% macro method_switch(screen, links) %}
+
+{% if screen.offers_other_methods() %}
+  <div class="method-switch">
+    {% let label %}Use another method{% endlet %}
+    {{ method_target::method_target(links = links, method = "choose", link_class = "muted-link", label = label) }}
+  </div>
+{% endif %}
+{% endmacro %}

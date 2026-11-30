@@ -1,0 +1,26 @@
+{% import "auth/fragments/second-factor-methods.html" as second_factor_methods %}
+{% import "auth/fragments/security-key.html" as security_key %}
+{% import "auth/fragments/security-key-elsewhere.html" as security_key_elsewhere %}
+{% import "auth/fragments/code-field.html" as code_field %}
+{% import "auth/fragments/method-switch.html" as method_switch %}
+{% macro second_factor_card(screen, links, action, fields, code_error: Option<&str> = None, key_error: Option<&str> = None, form_id: Option<&str> = None, input_id = "code", account_label = "Account") %}
+
+<section class="card card-body">
+  {% if screen.shows_list() %}
+    {{ second_factor_methods::second_factor_methods(screen = screen, links = links) }}
+  {% else %}
+    <form{{ form_id|attr("id") }} class="form" method="post" action="{{ action }}" autocomplete="off">
+      {{ fields|safe }}
+      {% if screen.shows_key() %}
+        {{ security_key::security_key(key_prompt = screen.key_prompt, links = links,
+            key_error = key_error, account_label = account_label,
+            other_way = screen.other_way()) }}
+      {% else %}
+        {{ security_key_elsewhere::security_key_elsewhere(key_prompt = screen.key_prompt) }}
+        {{ code_field::code_field(method = screen.method, code_error = code_error, input_id = input_id) }}
+      {% endif %}
+    </form>
+  {% endif %}
+  {{ method_switch::method_switch(screen = screen, links = links) }}
+</section>
+{% endmacro %}

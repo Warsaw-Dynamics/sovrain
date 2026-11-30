@@ -1,0 +1,68 @@
+{% import "admin/save-indicator.html" as save_indicator %}
+{% macro two_step_region(view, csrf_token: str = "", oob: bool = false, unsaved: bool = false) %}
+<form id="two-step-region" class="vstack gap-3" method="post" action="/admin/security">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}" />
+  {# Back from the sign-in a stale autosave asked for. Any save hides it again. #}
+  <div id="two-step-unsaved" class="alert alert-warning" role="status"{% if !*unsaved %} hidden{% endif %}{% if *oob %} hx-swap-oob="true"{% endif %}>
+    Signed in again. The settings below are not saved yet.
+    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+  </div>
+
+  <section class="card form-card">
+    <div class="card-header">
+      <h2 class="card-title">Who must use it</h2>
+      <span class="section-meta">two_step_policy</span>
+    </div>
+    <div class="card-body">
+      <div class="toggle-list">
+        <div class="toggle-list-row toggle-list-row-choice" data-save-scope>
+          <div class="toggle-list-main">
+            <span class="toggle-list-name">Policy {{ save_indicator::save_indicator() }}</span>
+            <span id="two-step-requirement-desc" class="toggle-list-desc" aria-live="polite"{% if *oob %} hx-swap-oob="true"{% endif %}>{{ view.description() }}</span>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="Policy" aria-describedby="two-step-requirement-desc">
+            {% for requirement in crate::mfa::Requirement::ALL %}
+              <label class="segmented-item"><input type="radio" name="requirement" value="{{ requirement.name() }}"{% if view.requirement_is(requirement) %} checked{% endif %} data-revert-on-error
+                     hx-post="/admin/security" hx-trigger="change" hx-include="closest form" hx-swap="none"
+                     hx-sync="closest form:queue last" /><span data-label="{{ view.label(requirement) }}">{{ view.label(requirement) }}</span></label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="toggle-list-row toggle-list-row-choice" data-save-scope>
+          <div class="toggle-list-main">
+            <span class="toggle-list-name">Time to set it up {{ save_indicator::save_indicator() }}</span>
+            <span class="toggle-list-desc">Counted from the first time a user is asked. Until then they can choose "Skip for now".</span>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="Time to set it up">
+            {% for days in crate::mfa::GRACE_DAYS %}
+              <label class="segmented-item"><input type="radio" name="grace_days" value="{{ days }}"{% if view.grace_is(days) %} checked{% endif %} data-revert-on-error
+                     hx-post="/admin/security" hx-trigger="change" hx-include="closest form" hx-swap="none"
+                     hx-sync="closest form:queue last" /><span data-label="{{ view.grace_label(days) }}">{{ view.grace_label(days) }}</span></label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="two-step-groups" class="card form-card"{% if !view.groups_apply() %} hidden{% endif %}{% if *oob %} hx-swap-oob="true"{% endif %}>
+    <div class="card-header">
+      <h2 class="card-title">Groups that require it</h2>
+      <span class="section-meta">groups</span>
+    </div>
+    <div class="card-body">
+      {% if view.groups.is_empty() %}
+        <p class="small text-muted m-0">None. Turn it on in a group's Details.</p>
+      {% else %}
+        <span class="chips">
+          {% for group in view.groups.iter() %}
+            <a class="chip" href="/admin/groups/{{ group.id }}">{{ group.name }}</a>
+          {% endfor %}
+        </span>
+        <p class="small text-muted m-0">Turn it on or off in a group's Details.</p>
+      {% endif %}
+    </div>
+  </section>
+</form>
+{% endmacro %}
+{{ two_step_region(view = view, csrf_token = csrf_token, oob = oob, unsaved = unsaved) }}

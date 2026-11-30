@@ -1,0 +1,36 @@
+{% macro authenticator_setup(action, device_id, qr_svg, grouped_secret, fields, actions) %}
+
+<section class="card card-body">
+  <div class="vstack gap-3">
+    <div class="mfa-qr" role="img" aria-label="Code to scan with your authenticator">
+      {# Safe: every character comes from the QR module grid or a fixed literal (mfa::qr_svg). #}
+      {{ qr_svg|safe }}
+    </div>
+
+    <p class="small text-muted m-0">Cannot scan? Type this key instead.</p>
+    <div class="credential">
+      <span class="credential-value mfa-secret">{{ grouped_secret }}</span>
+      <span class="credential-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ grouped_secret }}">Copy</button>
+      </span>
+    </div>
+
+    <form class="form" method="post" action="{{ action }}" autocomplete="off">
+      {{ fields|safe }}
+      <input type="hidden" name="device_id" value="{{ device_id }}" />
+      <div class="field">
+        <label class="form-label" for="name">Name</label>
+        <input class="form-control" id="name" name="name" type="text" maxlength="60" placeholder="Authenticator" />
+        <span class="form-text">So you can tell it apart later.</span>
+      </div>
+      <div class="field">
+        <label class="form-label" for="code">Code</label>
+        <input class="form-control form-control-code form-control-spaced" id="code" name="code" type="text"
+               inputmode="numeric" autocomplete="one-time-code" maxlength="10" required />
+        <span class="form-text">A wrong code cancels this; you will scan a new one.</span>
+      </div>
+      {{ actions|safe }}
+    </form>
+  </div>
+</section>
+{% endmacro %}

@@ -1,0 +1,31 @@
+<div id="attributes-region">
+  <h3 class="panel-title">Delete attribute <span class="font-monospace">{{ definition.name }}</span>?</h3>
+  {% if usage.is_used() %}
+    <p class="small text-body-secondary">Deleting also removes:</p>
+    {% if !usage.users.is_empty() %}
+      <p class="small text-body-secondary">Values on {{ usage.users.len() }} user(s):</p>
+      <ul class="small text-body-secondary">
+        {% for u in usage.users.iter() %}
+          <li><a href="/admin/users/{{ u.id }}">{{ u.shown }} ({{ u.login }})</a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if !usage.apps.is_empty() %}
+      <p class="small text-body-secondary">SAML mappings in {{ usage.apps.len() }} application(s):</p>
+      <ul class="small text-body-secondary">
+        {% for a in usage.apps.iter() %}
+          <li><a href="/admin/applications/{{ a.id }}">{{ a.name }}</a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% else %}
+    <p class="small text-muted">Not used by any user or application.</p>
+  {% endif %}
+  <div class="actions" style="margin-top: var(--space-2)">
+    <button class="btn btn-ghost btn-sm" type="button"
+            hx-get="/admin/attributes" hx-target="#attributes-region" hx-swap="outerHTML">Cancel</button>
+    <button class="btn btn-danger btn-sm" type="button"
+            hx-post="/admin/attributes/{{ definition.id }}/delete"
+            hx-target="#attributes-region" hx-swap="outerHTML">Delete attribute</button>
+  </div>
+</div>

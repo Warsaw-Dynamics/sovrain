@@ -1,0 +1,37 @@
+{% import "partials/table/data-table.html" as data_table %}
+{% import "admin/save-indicator.html" as save_indicator %}
+{% macro delegations_apps_region(panel) %}
+
+<div id="dlg-apps-region">
+  {% let head %}<th>Application</th><th>Protocol</th><th>Allow delegation</th>{% endlet %}
+  {% let body %}
+        {% if panel.rows.is_empty() %}
+          <tr><td colspan="3" class="table-empty">No applications match.</td></tr>
+        {% else %}
+          {% for a in panel.rows.iter() %}
+            <tr>
+              <td>{{ a.name }}</td>
+              <td><span class="badge badge-sm">{{ a.kind.name() }}</span></td>
+              <td data-save-scope>
+                <form class="dlg-switch-form" hx-post="/admin/delegations/apps/{{ a.id }}" hx-trigger="change"
+                      hx-target="#dlg-apps-count" hx-swap="outerHTML">
+                  <label class="form-check form-switch">
+                    <input type="checkbox" name="allow" value="1"{{ a.allows_delegation|attr("checked") }} data-app-toggle
+                           aria-label="Allow delegation for {{ a.name }}" />
+                    <span data-app-state>{% if a.allows_delegation %}On{% else %}Off{% endif %}</span>
+                  </label>
+                  {{ save_indicator::save_indicator() }}
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        {% endif %}
+  {% endlet %}
+  {{ data_table::data_table(
+      sort = Some(panel.sort), paging = Some(panel.paging),
+      region_id = Some("dlg-apps-region"), url = Some("/admin/delegations"), form_selector = Some("#dlg-apps-form"),
+      table_class = "table-dlg table-dlg-apps", empty_count_text = "", push_url = false,
+      head = head, body = body) }}
+</div>
+{% endmacro %}
+{{ delegations_apps_region(panel = panel) }}
