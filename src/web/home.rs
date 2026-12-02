@@ -15,6 +15,7 @@ use super::page::{Page, account_avatar, filters, is_blank, is_java_whitespace, u
 use super::{AppState, Error, OrgCtx, SignedIn, redirect, render};
 use crate::domain::accounts::{self, Session};
 use crate::domain::sessions::label_user_agent;
+use crate::oidc::registration;
 use crate::tenancy::{Ts, all, one, scalar, value};
 
 pub fn routes() -> Router<AppState> {
@@ -57,8 +58,8 @@ async fn home(
     let Some(SignedIn(session)) = session else {
         return Ok(redirect("/login"));
     };
-    let now = app.now();
-    let home = org.read(move |db| load(db, &session, now)).await?;
+    let (now, issuer) = (app.now(), app.tenancy.org_url(org.slug(), "").await?);
+    let home = org.read(move |db| load(db, &session, &issuer, now)).await?;
     render(&HomeAuthed { page, home })
 }
 
@@ -67,13 +68,16 @@ const SIGN_INS_SCANNED: i64 = 5;
 /// A sign-in this close to the session's own start is the session itself, not a previous one.
 const OWN_SESSION_WINDOW: Duration = Duration::from_secs(120);
 
-const LAUNCHABLE: &str = "SELECT DISTINCT app.id, app.name, app.slug, app.description, app.launcher_url
+const LAUNCHABLE: &str = "SELECT DISTINCT app.id, app.name, app.slug, app.description, app.launcher_url,
+        CASE WHEN app.type = 'OIDC' THEN oc.initiate_login_uri END
     FROM applications app
     LEFT JOIN saml_configs c ON c.application_id = app.id
+    LEFT JOIN oidc_clients oc ON oc.application_id = app.id
     JOIN application_group_access aga ON aga.application_id = app.id
     JOIN group_memberships m ON m.group_id = aga.group_id
     WHERE app.status = 'ACTIVE' AND m.user_id = ?1
-      AND ((app.launcher_url IS NOT NULL AND app.launcher_url <> '') OR (app.type = 'SAML' AND c.allow_idp_initiated = 1))
+      AND ((app.launcher_url IS NOT NULL AND app.launcher_url <> '') OR (app.type = 'SAML' AND c.allow_idp_initiated = 1)
+        OR (app.type = 'OIDC' AND oc.initiate_login_uri IS NOT NULL))
     ORDER BY app.name";
 const LAST_OPENED: &str = "SELECT application_id, max(occurred_at) FROM application_auth_events
     WHERE user_id = ?1 AND delegated = 0 AND event_type = 'SIGN_IN' AND result = 'OK' GROUP BY application_id";
@@ -88,11 +92,11 @@ const USER_COUNTS: &str =
 
 /// Tiles and the hint for accounts shared with this user come from `delegation::share_tiles`; with the policy
 /// OFF (the default) there are none.
-fn load(db: &Connection, session: &Session, now: Ts) -> Result<HomePage> {
+fn load(db: &Connection, session: &Session, issuer: &str, now: Ts) -> Result<HomePage> {
     let user = &session.user;
     let codes = one::<(i32, bool)>(db, BACKUP_CODES, [user.id])?;
     let nudge = nudge_for(crate::mfa::requires_second_factor(db, user.id)?, codes);
-    let (apps, shared) = super::delegation::share_tiles(db, user.id, now, tiles(db, user.id)?)?;
+    let (apps, shared) = super::delegation::share_tiles(db, user.id, issuer, now, tiles(db, user.id, issuer)?)?;
     let hints = AccountHints {
         security: AccountHints::security_hint(nudge, codes.map_or(0, |(remaining, _)| remaining)),
         security_warn: nudge.is_raised(),
@@ -166,13 +170,15 @@ fn previous_sign_in(db: &Connection, session: &Session) -> Result<Option<Previou
 }
 
 /// The user's applications, most recently opened first, then by name ignoring case.
-fn tiles(db: &Connection, user_id: i64) -> Result<Vec<AppTile>> {
+fn tiles(db: &Connection, user_id: i64, issuer: &str) -> Result<Vec<AppTile>> {
+    type Launchable = (i64, String, String, Option<String>, Option<String>, Option<String>);
     let opened: HashMap<i64, Ts> = all::<(i64, Ts)>(db, LAST_OPENED, [user_id])?.into_iter().collect();
-    let apps = all::<(i64, String, String, Option<String>, Option<String>)>(db, LAUNCHABLE, [user_id])?;
+    let apps = all::<Launchable>(db, LAUNCHABLE, [user_id])?;
     let mut tiles: Vec<(Option<Ts>, AppTile)> = apps
         .into_iter()
-        .map(|(id, name, slug, description, launcher_url)| {
+        .map(|(id, name, slug, description, launcher_url, initiate_login_uri)| {
             let at = opened.get(&id).copied();
+            let launcher_url = registration::launch_url(initiate_login_uri.as_deref(), launcher_url, issuer);
             (
                 at,
                 AppTile::of(

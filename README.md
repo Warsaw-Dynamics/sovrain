@@ -1,4 +1,4 @@
-# Sovrain 1.0.0-rc.2
+# Sovrain 1.0.0
 
 Sovrain is a workspace your company actually owns: a sovereign alternative to Google Workspace and
 Microsoft 365. Your data stays in one file you can export, on code that becomes open source. It starts with
@@ -37,7 +37,7 @@ https://www.sovrain.app/docs/self-hosting/
 ## License
 
 Business Source License 1.1, see `LICENSE`. Each release changes to the MIT License six months after its
-release; this version, 1.0.0-rc.2, on 2027-05-30. Third-party files keep their own licenses, listed in
+release; this version, 1.0.0, on 2027-06-02. Third-party files keep their own licenses, listed in
 `NOTICE` and `THIRD-PARTY-NOTICES.md`.
 
 ## Trust and legal

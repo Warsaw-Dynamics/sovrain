@@ -37,6 +37,7 @@ use crate::domain::accounts::{RequestMeta, SecurityEventType, Session, User};
 use crate::domain::applications::{self, App, AppKind};
 use crate::domain::{events, sessions};
 use crate::mfa::{self, Attempt, Binding, Outcome, Proof};
+use crate::oidc::registration;
 use crate::tenancy::{Ts, value};
 
 const PROFILE: &str = "/profile/delegations";
@@ -1112,10 +1113,15 @@ pub struct WithCardView {
     pub reason: String,
 }
 
+async fn issuer_of(app: &AppState, org: &OrgCtx) -> Result<String, Error> {
+    Ok(app.tenancy.org_url(org.slug(), "").await?)
+}
+
 /// Builds the three lists of the profile page, one page of each, for one user.
 struct ProfileLists<'a> {
     db: &'a Connection,
     user: &'a User,
+    issuer: &'a str,
     now: Ts,
 }
 
@@ -1175,7 +1181,11 @@ impl ProfileLists<'_> {
                     },
                     open_href: match through_chooser {
                         true => Some(core::chooser_path_for_launch(&row.application_slug, Some(row.id))),
-                        false => row.launcher_url.clone().filter(|url| !is_blank(url)),
+                        false => {
+                            let initiate_login_uri = row.initiate_login_uri.as_deref();
+                            registration::launch_url(initiate_login_uri, row.launcher_url.clone(), self.issuer)
+                                .filter(|url| !is_blank(url))
+                        }
                     },
                     open_label: match through_chooser {
                         true => format!("Open {app} as {}", first_name(&row.owner_name)),
@@ -1321,12 +1331,17 @@ async fn profile_page(
     let fields = Fields::of_query(query);
     let (tab, now, is_htmx) = (normalise_tab(fields.get("tab")), app.now(), htmx.0);
     let (q, number) = (fields.get("q").map(String::from), fields.page());
-    let user = session.user.clone();
+    let (user, issuer) = (session.user.clone(), issuer_of(&app, &org).await?);
     // One tab's list on its own, for the search box, the pager and the refresh after a change.
     if is_htmx {
         let region = org
             .read(move |db| {
-                let lists = ProfileLists { db, user: &user, now };
+                let lists = ProfileLists {
+                    db,
+                    user: &user,
+                    issuer: &issuer,
+                    now,
+                };
                 profile_region(&lists, tab, q.as_deref(), number)
             })
             .await?;
@@ -1335,7 +1350,12 @@ async fn profile_page(
     let page = super::profile::with_nav(&org, page, htmx).await?;
     let view = org
         .read(move |db| {
-            let lists = ProfileLists { db, user: &user, now };
+            let lists = ProfileLists {
+                db,
+                user: &user,
+                issuer: &issuer,
+                now,
+            };
             let ability = core::sharing_for(db, user.id)?;
             // Every tab; the search and page number apply to `tab` only, the others show their first page.
             let of = |name: &str| {
@@ -1471,8 +1491,17 @@ async fn profile_revoke(
         fields.get("q").map(String::from),
         fields.page(),
     );
+    let issuer = issuer_of(&app, &org).await?;
     let panel = org
-        .read(move |db| ProfileLists { db, user: &user, now }.mine(q.as_deref(), number))
+        .read(move |db| {
+            let lists = ProfileLists {
+                db,
+                user: &user,
+                issuer: &issuer,
+                now,
+            };
+            lists.mine(q.as_deref(), number)
+        })
         .await?;
     let region = render(&MineRegion { panel })?;
     Ok(no_leak(([("hx-trigger", trigger)], region).into_response()))
@@ -1494,8 +1523,17 @@ async fn profile_stop(
         fields.get("q").map(String::from),
         fields.page(),
     );
+    let issuer = issuer_of(&app, &org).await?;
     let region = org
-        .read(move |db| profile_region(&ProfileLists { db, user: &user, now }, "with", q.as_deref(), number))
+        .read(move |db| {
+            let lists = ProfileLists {
+                db,
+                user: &user,
+                issuer: &issuer,
+                now,
+            };
+            profile_region(&lists, "with", q.as_deref(), number)
+        })
         .await??;
     Ok(no_leak(([("hx-trigger", trigger)], region).into_response()))
 }
@@ -2275,8 +2313,8 @@ async fn save_policy(
     let fields = Fields::of_body(&body);
     let stored = org.read(core::load_policy).await?;
     let form = policy_form(&fields, &stored, Some(stored.max_days.to_string()));
-    // Letting more people sign in as someone else needs a recent sign-in, like the recovery policy; the
-    // sign-in comes back to the page with the change still on it. Taking access away (Off, a tighter rule)
+    // Letting more people sign in as someone else needs a recent sign-in, like the recovery policy; after it the
+    // change is offered again, or the page shows it unsaved. Taking access away (Off, a tighter rule)
     // never waits for one, so it works at once in an incident.
     if form.loosens(&stored) {
         app.require_fresh(&session, &unsaved_page(&form))?;
@@ -2710,6 +2748,7 @@ fn short_name(db: &Connection, user_id: i64) -> Result<String> {
 pub fn share_tiles(
     db: &Connection,
     user_id: i64,
+    issuer: &str,
     now: Ts,
     own: Vec<AppTile>,
 ) -> Result<(Vec<AppTile>, Option<String>)> {
@@ -2754,15 +2793,21 @@ pub fn share_tiles(
             only: !tiles.iter().any(|tile| tile.app.slug == app.slug),
         };
         // A tile for an app the user has no access to but can open as somebody; none when it has no way in.
-        let launchable = idp_initiated || app.launcher_url.as_deref().is_some_and(|url| !is_blank(url));
-        if access.only && launchable {
-            let tile_app = TileApp {
-                name: app.name,
-                slug: app.slug.clone(),
-                description: app.description,
-                launcher_url: app.launcher_url,
+        if access.only {
+            let initiate_login_uri = match app.kind {
+                AppKind::Oidc => registration::initiate_login_uri_of(db, app_id)?,
+                _ => None,
             };
-            tiles.push(AppTile::of(tile_app, None));
+            let launcher_url = registration::launch_url(initiate_login_uri.as_deref(), app.launcher_url, issuer);
+            if idp_initiated || launcher_url.as_deref().is_some_and(|url| !is_blank(url)) {
+                let tile_app = TileApp {
+                    name: app.name,
+                    slug: app.slug.clone(),
+                    description: app.description,
+                    launcher_url,
+                };
+                tiles.push(AppTile::of(tile_app, None));
+            }
         }
         shared.insert(app.slug, access);
     }

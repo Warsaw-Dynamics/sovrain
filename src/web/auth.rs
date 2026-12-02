@@ -275,7 +275,9 @@ async fn logout(
         None => None,
     };
     let response = super::oidc::sign_out_response(page, frames, "/".into(), cascade)?;
-    with_cookies(response, &[SESSION_COOKIE.cleared(&app)])
+    let mut cleared = vec![SESSION_COOKIE.cleared(&app)];
+    cleared.extend(super::resume::forget_all(&app, &headers));
+    with_cookies(response, &cleared)
 }
 
 // ---- views ----------------------------------------------------------------------------------------------------
@@ -320,14 +322,16 @@ pub enum SignInNotice {
     Locked,
     PasswordReset,
     TwoStepReset,
+    SignedOut,
 }
 
 impl SignInNotice {
-    pub const ALL: [SignInNotice; 4] = [
+    pub const ALL: [SignInNotice; 5] = [
         SignInNotice::Timeout,
         SignInNotice::Locked,
         SignInNotice::PasswordReset,
         SignInNotice::TwoStepReset,
+        SignInNotice::SignedOut,
     ];
 
     /// None for an unknown reason, which the sign-in page then leaves out.
@@ -341,6 +345,7 @@ impl SignInNotice {
             SignInNotice::Locked => "locked",
             SignInNotice::PasswordReset => "password-reset",
             SignInNotice::TwoStepReset => "two-step-reset",
+            SignInNotice::SignedOut => "signed-out",
         }
     }
 
@@ -352,13 +357,14 @@ impl SignInNotice {
             SignInNotice::TwoStepReset => {
                 "Two-step sign-in is set up again. Sign in with your password and your new authenticator."
             }
+            SignInNotice::SignedOut => "You are signed out.",
         }
     }
 
     pub fn alert_class(&self) -> &'static str {
         match self {
             SignInNotice::Timeout | SignInNotice::Locked => "alert-danger",
-            SignInNotice::PasswordReset | SignInNotice::TwoStepReset => "alert-success",
+            SignInNotice::PasswordReset | SignInNotice::TwoStepReset | SignInNotice::SignedOut => "alert-success",
         }
     }
 }

@@ -563,6 +563,10 @@ pub async fn send_password_changed(app: &App, org: &Arc<Org>, user: &User) -> Re
     send_notice(app, org, MailType::PasswordChanged, user).await
 }
 
+pub async fn send_password_changed_in_profile(app: &App, org: &Arc<Org>, user: &User) -> Result<MailResult> {
+    send_notice(app, org, MailType::PasswordChangedInProfile, user).await
+}
+
 pub async fn send_two_step_changed(app: &App, org: &Arc<Org>, user: &User) -> Result<MailResult> {
     send_notice(app, org, MailType::TwoStepChanged, user).await
 }

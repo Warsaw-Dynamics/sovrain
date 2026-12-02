@@ -13,6 +13,7 @@ use axum::routing::{get, post};
 use rusqlite::{Connection, Transaction};
 use serde::Deserialize;
 
+use super::oidc_registration::RegistrationCard;
 use super::{applications_oidc, applications_saml};
 use crate::domain::accounts::{RequestMeta, SecurityEventType};
 use crate::domain::applications::{
@@ -193,6 +194,7 @@ impl ListView {
 struct ApplicationsPage {
     page: Page,
     view: ListView,
+    card: RegistrationCard,
 }
 
 #[derive(Template)]
@@ -227,7 +229,8 @@ async fn list(
         return render(&ApplicationsRegion { view });
     }
     let page = with_nav_apps(page, &org).await?;
-    render(&ApplicationsPage { page, view })
+    let card = RegistrationCard::load(&app, &org).await?;
+    render(&ApplicationsPage { page, view, card })
 }
 
 async fn new_form(org: OrgCtx, page: Page) -> Result<Response, Error> {
@@ -444,7 +447,7 @@ pub(super) async fn group_access_region(org: &OrgCtx, htmx: bool, id: i64) -> Re
         return Ok(redirect(&detail_path(id)));
     }
     let (rows, assignable_groups) = org
-        .read(move |db| Ok((apps::group_access_of(db, id)?, groups::find_all(db)?)))
+        .read(move |db| Ok((apps::group_access_of(db, id)?, apps::groups_without_access(db, id)?)))
         .await?;
     render(&GroupAccessRegion {
         application_id: id,

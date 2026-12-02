@@ -63,7 +63,10 @@
                 <div class="alert alert-danger">Test not run: {{ error }}</div>
               {% else if let Some(test) = tab.conn.test %}
                 {% if test.is_ok() %}
-                  <div class="alert alert-success">Connection OK &middot; {{ test.detail }}</div>
+                  {# A pass from before the pause would read as if provisioning ran; the pause notice above says what holds. #}
+                  {% if tab.conn.paused_since.is_none() %}
+                    <div class="alert alert-success">Connection OK &middot; {{ test.detail }}</div>
+                  {% endif %}
                 {% else if test.is_timeout() %}
                   <div class="alert alert-danger">Connection timed out: {{ test.detail }}. Check the base URL &mdash; is the SP's SCIM server reachable over HTTPS?</div>
                 {% else %}

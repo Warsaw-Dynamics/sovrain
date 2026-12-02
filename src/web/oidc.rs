@@ -22,11 +22,13 @@ use super::{
 };
 use crate::domain::accounts::{self, Session};
 use crate::oidc::{
-    self, ApiScope, AuthorizeOutcome, AuthorizeRequest, ConsentAnswer, DeviceAuthorization, LogoutRequest, OidcError,
-    ProtocolError, Provider, ScopeRelease, Selection, TokenOutcome, TokenRequest,
+    self, ApiScope, AuthorizeOutcome, AuthorizeRequest, ConsentAnswer, Delivery, DeviceAuthorization, LogoutRequest,
+    OidcError, ProtocolError, Provider, ScopeRelease, Selection, TokenOutcome, TokenRequest,
 };
 use crate::saml::SloDelivery;
 use crate::tenancy::OrgHandle;
+
+mod registration;
 
 const DEVICE_PAGE: &str = "/device";
 /// The endpoints a public client reaches from the browser rather than from its own server.
@@ -48,7 +50,7 @@ pub fn routes() -> Router<AppState> {
         .route("/oidc/userinfo", get(userinfo).post(userinfo).options(preflight))
         .layer(middleware::from_fn(allow_any_origin));
     Router::new()
-        .route("/oidc/authorize", get(authorize))
+        .route("/oidc/authorize", get(authorize).post(authorize_post))
         .route("/oidc/consent", get(consent).post(consent))
         .route("/oidc/logout", get(logout_form).post(logout_form))
         .route("/oidc/logout/confirm", post(logout_confirm))
@@ -56,6 +58,7 @@ pub fn routes() -> Router<AppState> {
         .route("/device/{id}/approve", post(device_approve))
         .route("/device/{id}/deny", post(device_deny))
         .merge(cross_origin)
+        .merge(registration::routes())
 }
 
 /// The organization of a request as an OpenID Provider.
@@ -116,7 +119,7 @@ impl FromRequest<AppState> for Params {
                 kind.to_ascii_lowercase()
                     .starts_with("application/x-www-form-urlencoded")
             });
-        if is_form && parts.method != Method::GET {
+        if is_form && ![Method::GET, Method::HEAD].contains(&parts.method) {
             let body = axum::body::to_bytes(body, 8 * 1024 * 1024)
                 .await
                 .map_err(|_| Error::status(StatusCode::PAYLOAD_TOO_LARGE))?;
@@ -194,6 +197,22 @@ impl Params {
             message: rejected.user_message,
         };
         with_status(StatusCode::BAD_REQUEST, render(&view))
+    }
+
+    async fn deliver(&mut self, app: &AppState, delivery: Delivery) -> Result<Response, Error> {
+        match delivery {
+            Delivery::Redirect(location) => Ok(redirect(&location)),
+            Delivery::FormPost { action, fields } => {
+                let mut posting = render(&FormPostPage {
+                    page: self.take(app).await?,
+                    action,
+                    fields,
+                })?;
+                // A silent check runs in the client's frame; in query mode it met no page of ours at all.
+                posting.extensions_mut().insert(super::MayBeFramed);
+                Ok(posting)
+            }
+        }
     }
 }
 
@@ -296,7 +315,8 @@ async fn configuration(State(app): State<AppState>, org: Option<OrgCtx>) -> Resu
     let Some(org) = org else {
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
-    Ok(cached_json(provider(&app, &org.0).await?.discovery()))
+    let provider = provider(&app, &org.0).await?;
+    Ok(cached_json(provider.run(|p| p.discovery()).await?))
 }
 
 async fn jwks(State(app): State<AppState>, org: Option<OrgCtx>) -> Result<Response, Error> {
@@ -323,6 +343,25 @@ fn login_path(next_path: &str, reauthenticate: bool) -> String {
 }
 
 const ENROL_PATH: &str = "/login/enrol";
+const MAX_REPLAYED_QUERY: usize = 8 * 1024;
+
+/// OIDC Core 3.1.2.1: the request may arrive as a POST. It is replayed as the GET it stands for, because
+/// `SameSite=Lax` withholds the session cookie from a cross-site POST and the GET is the one place that decides.
+async fn authorize_post(params: Params) -> Result<Response, Error> {
+    let query: Vec<String> = params
+        .pairs
+        .iter()
+        .map(|(name, value)| format!("{}={}", oidc::form_encode(name), oidc::form_encode(value)))
+        .collect();
+    let query = query.join("&");
+    if query.len() > MAX_REPLAYED_QUERY {
+        return Err(Error::status(StatusCode::URI_TOO_LONG));
+    }
+    let location = format!("{}?{query}", oidc::AUTHORIZE_PATH);
+    Ok(no_leak(
+        (StatusCode::SEE_OTHER, [(header::LOCATION, location)]).into_response(),
+    ))
+}
 
 async fn authorize(State(app): State<AppState>, mut params: Params) -> Result<Response, Error> {
     let provider = params.provider(&app).await?;
@@ -342,11 +381,11 @@ async fn authorize(State(app): State<AppState>, mut params: Params) -> Result<Re
         Ok(outcome) => outcome,
         Err(error) => return params.failed(&app, error).await,
     };
-    // The authorization code travels in the Location header, so neither a cache nor a referrer may keep it.
+    // The authorization code travels in the Location header or the form, so neither a cache nor a referrer may
+    // keep it.
     let response = match outcome {
-        AuthorizeOutcome::Deliver(location)
-        | AuthorizeOutcome::ConsentRequired(location)
-        | AuthorizeOutcome::ChooseAccount(location) => redirect(&location),
+        AuthorizeOutcome::Deliver(delivery) => params.deliver(&app, delivery).await?,
+        AuthorizeOutcome::ConsentRequired(location) | AuthorizeOutcome::ChooseAccount(location) => redirect(&location),
         AuthorizeOutcome::LoginRequired {
             next_path,
             reauthenticate,
@@ -397,7 +436,6 @@ async fn consent(State(app): State<AppState>, mut params: Params) -> Result<Resp
         .run(move |p| {
             if posted {
                 p.consent_decision(&request, session.as_deref(), allow, &marked.marker, now)
-                    .map(ConsentAnswer::Redirect)
             } else {
                 p.consent_screen(&request, session.as_deref(), &marked.marker, now)
             }
@@ -405,6 +443,7 @@ async fn consent(State(app): State<AppState>, mut params: Params) -> Result<Resp
         .await;
     match answer {
         Ok(ConsentAnswer::Redirect(location)) => Ok(redirect(&location)),
+        Ok(ConsentAnswer::Deliver(delivery)) => Ok(no_leak(params.deliver(&app, delivery).await?)),
         Ok(ConsentAnswer::Screen(screen)) => render(&ConsentPage {
             page: params.take(&app).await?,
             application_name: screen.application_name,
@@ -451,12 +490,13 @@ async fn token(State(app): State<AppState>, mut params: Params) -> Result<Respon
 }
 
 /// A refusal never says why: expired, foreign, forged and deleted-account all get the same answer, so
-/// nothing can be probed. GET and POST both; the token never travels in the query string.
+/// nothing can be probed. GET and POST both; the token comes in the header or in a POST's form body
+/// (RFC 6750 2.2), never in the query string, which ends up in logs.
 async fn userinfo(
     State(app): State<AppState>,
     org: Option<OrgCtx>,
     edge: Edge,
-    headers: HeaderMap,
+    params: Params,
 ) -> Result<Response, Error> {
     let Some(org) = org else {
         return Ok(StatusCode::NOT_FOUND.into_response());
@@ -471,9 +511,18 @@ async fn userinfo(
         )
             .into_response()
     };
-    let authorization = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok());
-    let Some(token) = oidc::bearer_token(authorization).map(String::from) else {
-        return Ok(unauthorized("invalid_request"));
+    let in_header = oidc::bearer_token(params.header(header::AUTHORIZATION)).map(String::from);
+    // The query string's parameters come first in `pairs`, so what follows them was in the body.
+    let named = params.all("access_token");
+    let query = params.raw_query.as_deref().unwrap_or_default();
+    let in_query = parse_urlencoded(query.as_bytes())
+        .iter()
+        .filter(|(name, _)| name == "access_token")
+        .count();
+    let token = match (in_header, &named[in_query..]) {
+        (Some(token), []) => token,
+        (None, [token]) if in_query == 0 && !token.trim().is_empty() => token.clone(),
+        _ => return Ok(unauthorized("invalid_request")),
     };
     let now = app.now();
     let provider = provider(&app, &org.0).await?;
@@ -637,9 +686,9 @@ async fn device_enter_code(State(app): State<AppState>, mut params: Params) -> R
     enter_code(&mut params, &app, StatusCode::OK, None).await
 }
 
-/// What every `/device` POST starts with: a fresh sign-in (a POST cannot be replayed after
-/// re-authentication, so the sign-in comes back to the code form) and the pending authorization the typed
-/// code names, with whether this person may approve it.
+/// What every `/device` POST starts with: a fresh sign-in (a stale one signs in again and the post is sent
+/// once more, see `web::resume`; one too large to keep comes back to the code form) and the pending
+/// authorization the typed code names, with whether this person may approve it.
 struct Review {
     org: OrgCtx,
     session: Arc<Session>,
@@ -798,9 +847,10 @@ async fn confirmation_screen(app: &AppState, mut params: Params) -> Result<Respo
     let view = LogoutConfirmPage {
         page: params.take(app).await?,
         application_name: target.application.as_ref().map(|a| a.name.clone()),
+        unconfirmed_application: target.application.is_none() && request.names_an_application(),
         signed_in: session.is_some(),
         login: session.map(|s| s.user.login.clone()).unwrap_or_default(),
-        destination: target.destination_or_home(),
+        destination: target.destination_or_sign_in(),
         id_token_hint: request.id_token_hint,
         client_id: request.client_id,
         post_logout_redirect_uri: request.post_logout_redirect_uri,
@@ -834,7 +884,7 @@ async fn logout_confirm(State(app): State<AppState>, mut params: Params) -> Resu
     if let Some(cookie) = SESSION_COOKIE.read_single(&params.parts.headers) {
         accounts::logout(&provider.org, &cookie).await?;
     }
-    let destination = target.destination_or_home();
+    let destination = target.destination_or_sign_in();
     let cascade = super::saml::cascade_leg(&app, &provider.org, session.as_deref(), Some(destination.clone())).await;
     provider
         .run(move |p| p.record_logout_completed(&target, session.as_deref(), &source_ip, now))
@@ -875,12 +925,14 @@ pub async fn frame_urls(
 /// `continue_url`. The person stays signed in here: only the application loses its session.
 pub fn disconnect_frames_response(page: Page, frames: Vec<String>, continue_url: &str) -> Result<Response, Error> {
     render(&FrontChannelLogoutPage {
-        page,
+        page: without_banner(page),
         frames,
         message: "Disconnecting…",
+        subtitle: "Telling the application it is no longer connected. You stay signed in here.",
         continue_url: Some(continue_url.to_string()),
         continue_form: None,
     })
+    .map(no_leak)
 }
 
 /// Java SignOutJourney.finish, once the session has ended: what the browser does next is the first leg of
@@ -913,15 +965,31 @@ pub fn sign_out_response(
         None => (destination, None),
     };
     render(&FrontChannelLogoutPage {
-        page,
+        page: without_banner(page),
         frames,
         message: "Signing you out…",
+        subtitle: "Telling the applications you used that this session has ended.",
         continue_url: Some(continue_url),
         continue_form,
     })
+    .map(no_leak)
+}
+
+/// The page was read before the session ended, and this page posts no form a banner could carry its CSRF in.
+fn without_banner(mut page: Page) -> Page {
+    page.chrome.banner = None;
+    page
 }
 
 // ---- views ------------------------------------------------------------------------------------------------------
+
+#[derive(Template)]
+#[template(path = "oidc/form-post.html")]
+struct FormPostPage {
+    page: Page,
+    action: String,
+    fields: Vec<(String, String)>,
+}
 
 #[derive(Template)]
 #[template(path = "oidc/protocol-error.html")]
@@ -954,6 +1022,8 @@ pub struct ConsentPage {
 pub struct LogoutConfirmPage {
     pub page: Page,
     pub application_name: Option<String>,
+    /// The request spoke for an application we could not identify, or one with sign-out switched off.
+    pub unconfirmed_application: bool,
     pub signed_in: bool,
     pub login: String,
     pub destination: String,
@@ -971,6 +1041,7 @@ pub struct FrontChannelLogoutPage {
     pub page: Page,
     pub frames: Vec<String>,
     pub message: &'static str,
+    pub subtitle: &'static str,
     pub continue_url: Option<String>,
     /// The SAML cascade leg of an HTTP-POST application: the form the page submits when the frames are done.
     pub continue_form: Option<ContinueForm>,

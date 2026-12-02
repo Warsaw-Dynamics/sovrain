@@ -859,7 +859,7 @@ type Upgrader = fn(&mut Json) -> Result<(), String>;
 /// Each rewrites a bundle tree of its version into the shape of the next (add a field with its default, rename,
 /// move); the first upgrades version 1. Never edited once released: files of that version live on customers'
 /// disks.
-const UPGRADERS: [Upgrader; 10] = [
+const UPGRADERS: [Upgrader; 11] = [
     // Version 2 adds `customDomains[].primarySince`; a version 1 domain was never primary.
     |tree| {
         if tree.get("customDomains").is_none() {
@@ -928,6 +928,14 @@ const UPGRADERS: [Upgrader; 10] = [
     |tree| {
         tree.put("userPhotos", Json::List(Vec::new()));
         tree.put("avatarSettings", Json::List(Vec::new()));
+        Ok(())
+    },
+    // Version 12 adds dynamic client registration. Older bundles had none: registration is closed, and no client
+    // came from it or names an address for sign-in started at the launcher.
+    |tree| {
+        tree.put_in_each("oidcClients", "initiateLoginUri", || Json::Null)?;
+        tree.put_in_each("oidcClients", "registrationTokenHash", || Json::Null)?;
+        tree.put("oidcRegistrationPolicy", Json::List(Vec::new()));
         Ok(())
     },
 ];
@@ -1421,6 +1429,11 @@ pub fn problems(b: &Bundle, host_problem: impl Fn(&str) -> Option<String>) -> Ve
         .chain(builtin.map(|kind| format!("the backup has no built-in {kind} group")))
         .chain(single_row_problem(b, "customDomains", "custom domains"))
         .chain(single_row_problem(b, "delegationPolicy", "delegation policy rows"))
+        .chain(single_row_problem(
+            b,
+            "oidcRegistrationPolicy",
+            "client registration policy rows",
+        ))
         .chain(value_problems(b))
         .chain(branding_problems(b))
         .chain(policy_problems(b))

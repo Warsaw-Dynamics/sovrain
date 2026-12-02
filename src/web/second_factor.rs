@@ -20,7 +20,7 @@ use serde::Deserialize;
 use super::journeys::with_cookies;
 use super::page::{Page, filters};
 use super::{
-    AppState, Error, Form, OrgCtx, PENDING_FACTOR_COOKIE, SESSION_COOKIE, SignedIn, encode_query_param, no_leak,
+    AppState, Error, Form, Htmx, OrgCtx, PENDING_FACTOR_COOKIE, SESSION_COOKIE, SignedIn, encode_query_param, no_leak,
     redirect, render, sanitize_next, with_next,
 };
 use crate::crypto;
@@ -36,7 +36,7 @@ use crate::tenancy::{Ts, scalar};
 pub const VERIFY_PATH: &str = "/login/verify";
 pub const ENROL_PATH: &str = "/login/enrol";
 const SECURITY_PATH: &str = "/profile/security";
-/// Where sudo mode sends the user back to: the marker is what lets the page say why they are here.
+/// Where sudo mode sends the user back to when the post cannot be offered again: the marker lets the page say why.
 const SECURITY_RESUMED: &str = "/profile/security?resumed=1";
 /// Where an administrator's two-step reset lands the user, so the page can say what happened.
 pub const ADMIN_RESET_PATH: &str = "/profile/security?notice=admin-reset";
@@ -589,7 +589,8 @@ impl FromRequest<AppState> for Call {
         let (mut parts, body) = request.into_parts();
         let org = <OrgCtx as FromRequestParts<AppState>>::from_request_parts(&mut parts, app).await?;
         let session = <SignedIn as OptionalFromRequestParts<AppState>>::from_request_parts(&mut parts, app).await?;
-        let page = Page::from_request_parts(&mut parts, app).await?;
+        let htmx = Htmx(parts.headers.contains_key("hx-request"));
+        let page = super::profile::with_nav(&org, Page::from_request_parts(&mut parts, app).await?, htmx).await?;
         let meta = RequestMeta::from_request_parts(&mut parts, app).await?;
         let query = Query::<Params>::from_request_parts(&mut parts, app).await;
         let Query(query) = query.map_err(|_| Error::status(StatusCode::BAD_REQUEST))?;

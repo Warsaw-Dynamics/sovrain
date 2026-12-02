@@ -41,7 +41,7 @@ use crate::config;
 use crate::crypto;
 use crate::domain::accounts::{self, RequestMeta, User};
 use crate::domain::avatars::AvatarStyle;
-use crate::mail::{self, MailType};
+use crate::mail::{self, MailResult, MailType};
 use crate::recovery::{
     self, RecoverStep, ResetStep, SecondFactorOutcome, SecondFactorProof, TwoStepConfirmation, TwoStepRefusal,
     TwoStepRequest, TwoStepResetLink,
@@ -556,7 +556,7 @@ pub async fn register_locally(app: &App, request: RegistrationRequest) -> Result
             .org(slug)
             .await?
             .with_context(|| format!("org {slug} vanished after provisioning"))?;
-        send_verification_mail(app, &org, email, (token, code)).await?;
+        send_verification_mail(app, &org, (MailType::RegisterVerify, email), (token, code)).await?;
     }
     Ok(RegistrationOutcome {
         slug: slug.clone(),
@@ -567,20 +567,20 @@ pub async fn register_locally(app: &App, request: RegistrationRequest) -> Result
     })
 }
 
+/// A verification link and code: `RegisterVerify` for a new account, `ProfileEmailVerify` for a replaced address.
 pub(super) async fn send_verification_mail(
     app: &App,
     org: &Arc<Org>,
-    email: &str,
+    (mail_type, email): (MailType, &str),
     secrets: (&str, &str),
-) -> Result<()> {
+) -> Result<MailResult> {
     let base_url = app.tenancy.org_url(org.slug(), "").await?;
     let params = [
         ("baseUrl", base_url.as_str()),
         ("token", secrets.0),
         ("code", secrets.1),
     ];
-    mail::send(app, org, MailType::RegisterVerify, email, &params).await?;
-    Ok(())
+    mail::send(app, org, mail_type, email, &params).await
 }
 
 /// Only the landing node signs anyone up, because only it holds the slug pool: a region host serves the same
@@ -1759,13 +1759,16 @@ async fn invite_submit(
         );
     };
     if let Some((email, link, code)) = pending {
-        send_verification_mail(&app, &org, &email, (&link, &code)).await?;
+        send_verification_mail(&app, &org, (MailType::RegisterVerify, &email), (&link, &code)).await?;
     }
     Ok(redirect("/login"))
 }
 
-async fn deleted(page: Page) -> Result<Response, Error> {
-    render(&Deleted { page })
+/// On an organization's host a member left it; on the landing host the whole organization went with the account.
+/// The page is public, so it names the organization by the slug its address already shows.
+async fn deleted(page: Page, org: Option<OrgCtx>) -> Result<Response, Error> {
+    let left = org.map(|org| org.slug().to_string());
+    render(&Deleted { page, left })
 }
 
 // ---- hooks into mfa.rs --------------------------------------------------------------------------------------------

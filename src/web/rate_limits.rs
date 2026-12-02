@@ -24,6 +24,7 @@ pub(super) const RATE_SPECS: &[(&str, u32, u64)] = &[
     ("mfa-pending", 5, 300),
     ("oidc-authorize", 300, 60), ("oidc-token", 300, 60), ("oidc-device", 20, 60), ("oidc-revoke", 30, 60),
     ("device-code", 10, 300), ("api", 600, 60), ("oidc-userinfo", 600, 60), ("oidc-logout", 120, 60),
+    ("oidc-register", 60, 3600),
     ("saml", 300, 60), ("delegation-choose", 120, 60), ("delegation-verify", 60, 900),
     ("delegation-people", 120, 60), ("delegation-write", 30, 300), ("delegation-admin-write", 300, 300),
     // Each upload decodes an image of up to 40 megapixels.
@@ -41,10 +42,13 @@ pub(super) const ADDRESS_LIMITS: &[(&str, &str)] = &[
     ("POST /login/reset/code", "mfa-verify"), ("POST /login/reset/password", "reset-password"),
     ("POST /login/verify/lost", "password-reset"), ("POST /login/recover/begin", "mfa-enroll"),
     ("POST /login/recover/confirm", "mfa-enroll"),
-    ("GET /oidc/authorize", "oidc-authorize"), ("POST /oidc/token", "oidc-token"),
+    ("GET /oidc/authorize", "oidc-authorize"), ("POST /oidc/authorize", "oidc-authorize"),
+    ("POST /oidc/token", "oidc-token"),
     ("POST /oidc/device_authorization", "oidc-device"), ("POST /oidc/revoke", "oidc-revoke"),
     ("POST /device", "device-code"), ("GET /oidc/userinfo", "oidc-userinfo"), ("POST /oidc/userinfo", "oidc-userinfo"),
     ("GET /oidc/logout", "oidc-logout"), ("POST /oidc/logout", "oidc-logout"), ("POST /oidc/logout/confirm", "oidc-logout"),
+    ("POST /oidc/register", "oidc-register"), ("GET /oidc/register", "oidc-register"),
+    ("DELETE /oidc/register", "oidc-register"),
     ("GET /saml/{appSlug}/sso", "saml"), ("POST /saml/{appSlug}/sso", "saml"),
     ("GET /saml/{appSlug}/logout", "saml"), ("POST /saml/{appSlug}/logout", "saml"),
     ("GET /delegation/choose", "delegation-choose"), ("POST /delegation/choose", "delegation-choose"),
@@ -269,7 +273,10 @@ pub fn identifier_bucket(slug: &str, identifier: &str) -> String {
     format!("id:{slug}:{}", crypto::hex(&digest[..16]))
 }
 
+/// A HEAD request runs the GET handler, so it spends the GET route's limit.
 pub(super) fn spec_for(table: &'static [(&str, &str)], route: &str) -> Option<&'static str> {
+    let as_get = route.strip_prefix("HEAD ").map(|pattern| format!("GET {pattern}"));
+    let route = as_get.as_deref().unwrap_or(route);
     table.iter().find(|(key, _)| *key == route).map(|(_, spec)| *spec)
 }
 
@@ -357,6 +364,13 @@ mod tests {
                 spec_for(ADDRESS_LIMITS, "GET /login")
             ),
             (Some("saml"), None)
+        );
+        assert_eq!(
+            (
+                spec_for(ADDRESS_LIMITS, "HEAD /oidc/register"),
+                spec_for(ADDRESS_LIMITS, "HEAD /login")
+            ),
+            (Some("oidc-register"), None)
         );
     }
 

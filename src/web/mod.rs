@@ -24,6 +24,7 @@ pub mod page;
 pub mod profile;
 pub mod protocol;
 mod rate_limits;
+mod resume;
 pub mod saml;
 pub mod seats;
 pub mod second_factor;
@@ -191,6 +192,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/ready", get(ready))
         .merge(auth::routes())
+        .merge(resume::routes())
         .merge(journeys::routes())
         .merge(home::routes())
         .merge(delegation::routes())
@@ -620,6 +622,8 @@ struct Caller {
     htmx: bool,
     wants_html: bool,
     path: String,
+    /// The local page the request was sent from (htmx's HX-Current-URL, else the Referer).
+    current: Option<String>,
 }
 
 async fn render_failure(app: &App, visit: &Visit, caller: &Caller, failure: Failure) -> Response {
@@ -637,19 +641,27 @@ async fn render_failure(app: &App, visit: &Visit, caller: &Caller, failure: Fail
             };
             with_status(StatusCode::UNAUTHORIZED, render(&view))
         }
-        Failure::Reauth(return_to) => {
-            let url = format!(
-                "/login?{}=1&next={}",
-                auth::REAUTH_PARAM,
-                encode_query_param(&return_to)
-            );
-            if caller.htmx {
-                ([("hx-redirect", url)], ()).into_response()
-            } else {
-                redirect(&url)
-            }
-        }
+        Failure::Reauth(return_to) => reauth(app, visit, caller, return_to),
     }
+}
+
+/// Through the sign-in form and back. A form post is kept and sent again after it (`/login/resume`); anything
+/// else returns to `return_to`.
+fn reauth(app: &App, visit: &Visit, caller: &Caller, return_to: String) -> Response {
+    let (kept, next) = match resume::keep(app, (visit, caller), &return_to) {
+        Some((cookie, next)) => (Some(cookie), next),
+        None => (None, return_to),
+    };
+    let url = format!("/login?{}=1&next={}", auth::REAUTH_PARAM, encode_query_param(&next));
+    let mut response = if caller.htmx {
+        ([("hx-redirect", url)], ()).into_response()
+    } else {
+        redirect(&url)
+    };
+    if let Some(cookie) = kept.and_then(|cookie| HeaderValue::from_str(&cookie).ok()) {
+        response.headers_mut().append(header::SET_COOKIE, cookie);
+    }
+    response
 }
 
 fn with_status(status: StatusCode, rendered: Result<Response, Error>) -> Response {
@@ -958,6 +970,8 @@ struct Visit {
     csrf: String,
     theme: String,
     is_admin: bool,
+    /// A form post, kept so a stale sign-in can finish it after signing in again.
+    posted: Option<Arc<resume::Posted>>,
 }
 
 impl Visit {
@@ -977,12 +991,14 @@ impl Visit {
                 banner: banner_of(app, self).await,
                 signup_closed: journeys::signup_closed(app),
                 license_nav: app.license.is_some(),
+                selfhost: app.cfg.selfhost,
                 analytics_url: app
                     .cfg
                     .analytics_url
                     .clone()
                     .filter(|_| self.org.is_none() && self.session.is_none()),
             },
+            newsletter_link: app.cfg.newsletter.is_some(),
             ..Page::default()
         }
     }
@@ -1109,6 +1125,7 @@ const NON_BROWSER_PATHS: &[&str] = &[
     "/oidc/device_authorization",
     "/oidc/revoke",
     "/oidc/userinfo",
+    "/oidc/register",
     "/.well-known/openid-configuration",
     "/oidc/jwks.json",
     "/internal/orgs",
@@ -1262,6 +1279,42 @@ async fn parameters(request: &mut Request, limit: usize) -> Result<Vec<(String, 
     }
     *request.body_mut() = Body::from(body);
     Ok(found)
+}
+
+fn page_sent_from(headers: &HeaderMap) -> Option<String> {
+    let url = header_text(headers, "hx-current-url");
+    let url = if url.is_empty() {
+        header_text(headers, header::REFERER)
+    } else {
+        url
+    };
+    let after_scheme = url.split_once("://")?.1;
+    let path = &after_scheme[after_scheme.find('/')?..];
+    sanitize_next(Some(path))
+}
+
+/// A url-encoded form post: its path with the query and the body's fields (they follow the query's in
+/// `parameters`), without the CSRF token.
+fn posted_form(request: &Request, parameters: &[(String, String)]) -> Option<resume::Posted> {
+    let urlencoded = header_text(request.headers(), header::CONTENT_TYPE)
+        .to_ascii_lowercase()
+        .starts_with("application/x-www-form-urlencoded");
+    if request.method() != Method::POST || !urlencoded {
+        return None;
+    }
+    let query = request.uri().query().unwrap_or_default();
+    let fields = parameters
+        .iter()
+        .skip(parse_urlencoded(query.as_bytes()).len())
+        .filter(|(name, _)| name != CSRF_FIELD)
+        .cloned()
+        .collect();
+    let path = request
+        .uri()
+        .path_and_query()
+        .map_or("/", |path| path.as_str())
+        .to_string();
+    Some(resume::Posted { path, fields })
 }
 
 fn parameter<'a>(parameters: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -1458,6 +1511,12 @@ impl Walk<'_> {
             }
             return Err(Stop::Fail(Failure::Status(StatusCode::FORBIDDEN, None)));
         }
+        // POST /oidc/authorize only answers with a redirect to its own GET. It mints nothing: arriving cross-site
+        // without the cookie, a new token would replace the one every open page of this browser still holds.
+        if !safe && self.path == "/oidc/authorize" {
+            self.visit.csrf = cookie.filter(|token| self.app.csrf.is_valid(token)).unwrap_or_default();
+            return Ok(());
+        }
         // A relying party may POST /oidc/logout cross-site; it only renders a confirmation form, which needs a token.
         if safe || self.path == "/oidc/logout" {
             let token = cookie.filter(|token| self.app.csrf.is_valid(token)).unwrap_or_else(|| {
@@ -1567,6 +1626,7 @@ impl Walk<'_> {
         self.identifier_rate_limit(&route, &parameters)?;
         self.person_rate_limit(&route)?;
         self.csrf(&method, &headers, &parameters)?;
+        self.visit.posted = posted_form(request, &parameters).map(Arc::new);
         self.require_authenticated(&path_and_query)?;
         self.enrolment_gate(&method, headers.contains_key("hx-request"), &path_and_query)
             .await?;
@@ -1615,6 +1675,7 @@ async fn chain(State(app): State<AppState>, mut request: Request, next: Next) ->
         htmx: request.headers().contains_key("hx-request"),
         wants_html: accept.contains("text/html"),
         path: request.uri().path().to_string(),
+        current: page_sent_from(request.headers()),
     };
     let origin = format!(
         "{}://{}",
@@ -1680,10 +1741,16 @@ async fn chain(State(app): State<AppState>, mut request: Request, next: Next) ->
 #[derive(Clone, Copy)]
 pub struct AttemptSucceeded;
 
+/// Marks a page a relying party may load in a frame of its own: a click on it does only what the page does
+/// by itself.
+#[derive(Clone, Copy)]
+pub struct MayBeFramed;
+
 /// No page of this application is meant to be shown inside another site's frame (the front-channel logout
 /// page frames the applications, nothing frames it), and a page rendered for a signed-in person stays out of
 /// caches unless its handler chose a cache policy itself. Java sent neither; a deliberate deviation.
 fn protect_page(response: &mut Response, session: Option<&Session>) {
+    let stays_unframed = response.extensions().get::<MayBeFramed>().is_none();
     let headers = response.headers_mut();
     let is_html = headers
         .get(header::CONTENT_TYPE)
@@ -1692,12 +1759,14 @@ fn protect_page(response: &mut Response, session: Option<&Session>) {
     if !is_html {
         return;
     }
-    headers
-        .entry(header::CONTENT_SECURITY_POLICY)
-        .or_insert(HeaderValue::from_static("frame-ancestors 'none'"));
-    headers
-        .entry(header::X_FRAME_OPTIONS)
-        .or_insert(HeaderValue::from_static("DENY"));
+    if stays_unframed {
+        headers
+            .entry(header::CONTENT_SECURITY_POLICY)
+            .or_insert(HeaderValue::from_static("frame-ancestors 'none'"));
+        headers
+            .entry(header::X_FRAME_OPTIONS)
+            .or_insert(HeaderValue::from_static("DENY"));
+    }
     if session.is_some() {
         headers
             .entry(header::CACHE_CONTROL)
@@ -1904,7 +1973,8 @@ impl App {
         !session.authenticated_at.plus(FRESH_WINDOW).is_before(self.now())
     }
 
-    /// Refuses a sign-in older than five minutes with a trip through `/login?reauth=1` back to `return_to`.
+    /// Refuses a sign-in older than five minutes with a trip through `/login?reauth=1`: a form post is offered again
+    /// afterwards (`web::resume`), anything else returns to `return_to`.
     pub fn require_fresh(&self, session: &Session, return_to: &str) -> Result<(), Error> {
         if self.is_fresh(session) {
             Ok(())
@@ -1984,6 +2054,36 @@ mod tests {
             map.append(*name, HeaderValue::from_str(value).unwrap());
         }
         map
+    }
+
+    #[test]
+    fn should_take_the_page_a_post_came_from_from_htmx_first_then_the_referer() {
+        // given
+        let cases = [
+            (
+                headers(&[
+                    ("hx-current-url", "https://acme.sovrain.net/admin/users/2?tab=mfa"),
+                    ("referer", "https://acme.sovrain.net/home"),
+                ]),
+                Some("/admin/users/2?tab=mfa"),
+            ),
+            (
+                headers(&[("referer", "https://acme.sovrain.net/profile/security")]),
+                Some("/profile/security"),
+            ),
+            (headers(&[]), None),
+            (headers(&[("referer", "not a url")]), None),
+            (headers(&[("referer", "https://acme.sovrain.net")]), None),
+            (
+                headers(&[("hx-current-url", "https://acme.sovrain.net//evil.example/x")]),
+                None,
+            ),
+        ];
+        // when
+        let found: Vec<Option<String>> = cases.iter().map(|(sent, _)| page_sent_from(sent)).collect();
+        // then
+        let wanted: Vec<Option<String>> = cases.iter().map(|(_, page)| page.map(str::to_string)).collect();
+        assert_eq!(found, wanted);
     }
 
     #[test]

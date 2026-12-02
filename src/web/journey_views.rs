@@ -447,7 +447,9 @@ impl VerifyResult {
             "email_taken" => {
                 "This email is already verified on another account. Sign in with that account, or verify a different email."
             }
-            _ => "This verification link is invalid or has expired. Request a new one from the sign-in page.",
+            _ => {
+                "This verification link is invalid or has expired. Sign in and choose Resend verification email in Profile & settings."
+            }
         }
     }
 
@@ -463,6 +465,8 @@ impl VerifyResult {
 #[template(path = "account/deleted.html")]
 pub struct Deleted {
     pub page: Page,
+    /// The organization a member left; `None` when the organization was deleted too.
+    pub left: Option<String>,
 }
 
 #[derive(Template)]
@@ -860,6 +864,36 @@ mod tests {
                 "alert-info",
                 "alert alert-danger\">g",
             ],
+        );
+    }
+
+    #[test]
+    fn should_leave_out_the_region_choice_when_there_is_one_region() {
+        // given
+        let view = Register {
+            regions: vec!["local".to_owned()],
+            own_region: "local".to_owned(),
+            ..register(page("tok"))
+        };
+        // when
+        let html = view.render().unwrap();
+        // then
+        assert_lacks(&html, &["Data region", "name=\"region\""]);
+    }
+
+    #[test]
+    fn should_promise_a_free_trial_only_where_a_license_starts_one() {
+        // given
+        let unlicensed = register(page("tok"));
+        let mut licensed = register(page("tok"));
+        licensed.page.chrome.license_nav = true;
+        // when
+        let (without, with) = (unlicensed.render().unwrap(), licensed.render().unwrap());
+        // then
+        assert_contains(&without, &["type=\"submit\">Create organization</button>"]);
+        assert_contains(
+            &with,
+            &["type=\"submit\">Create organization and start free trial</button>"],
         );
     }
 
@@ -1301,7 +1335,7 @@ mod tests {
                 ),
                 (
                     "Invalid or expired link",
-                    "This verification link is invalid or has expired. Request a new one from the sign-in page.",
+                    "This verification link is invalid or has expired. Sign in and choose Resend verification email in Profile & settings.",
                     "Go to sign in"
                 ),
             ]
@@ -1333,7 +1367,10 @@ mod tests {
     #[test]
     fn should_render_deleted_with_csrf_header() {
         // given
-        let view = Deleted { page: page("tok") };
+        let view = Deleted {
+            page: page("tok"),
+            left: None,
+        };
         // when
         let html = view.render().unwrap();
         // then
@@ -1346,6 +1383,29 @@ mod tests {
                 HX_HEADERS,
             ],
         );
+    }
+
+    #[test]
+    fn should_tell_a_member_how_to_come_back_and_an_owner_that_the_organization_is_gone() {
+        // given
+        let member = Deleted {
+            page: page("tok"),
+            left: Some("Acme".to_owned()),
+        };
+        let owner = Deleted {
+            page: page("tok"),
+            left: None,
+        };
+        // when
+        let (member, owner) = (member.render().unwrap(), owner.render().unwrap());
+        // then
+        assert_contains(
+            &member,
+            &["You are no longer a member of Acme.", "for a new invitation."],
+        );
+        assert_contains(&owner, &["Your organization was deleted with it."]);
+        assert_lacks(&member, &["sign up again", "create a new organization"]);
+        assert_lacks(&owner, &["sign up again", "invitation"]);
     }
 
     #[test]

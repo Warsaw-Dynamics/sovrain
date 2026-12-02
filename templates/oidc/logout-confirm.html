@@ -19,6 +19,12 @@
       </div>
     </header>
 
+    {% if signed_in && unconfirmed_application %}
+      <div class="alert alert-warning" role="alert">
+        We could not confirm which application asked for this sign-out, so you will not be sent back to it.
+      </div>
+    {% endif %}
+
     {% if signed_in %}
       <form method="post" action="/oidc/logout/confirm" class="form">
         <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />

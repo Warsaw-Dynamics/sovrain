@@ -1,9 +1,12 @@
-{% macro profile_nav(active: str, shared_accounts_link: bool = true) %}
+{% macro profile_nav(active: str, shared_accounts_link: bool = true, newsletter_link: bool = false) %}
 
 <aside class="profile-shell-nav" aria-label="Profile navigation">
   <a class="profile-nav-link" href="/profile"{% if active == "profile" %} aria-current="page"{% endif %}>Profile</a>
   <a class="profile-nav-link" href="/profile/security"{% if active == "security" %} aria-current="page"{% endif %}>Security</a>
   <a class="profile-nav-link" href="/profile/mail-log"{% if active == "mail-log" %} aria-current="page"{% endif %}>Mail log</a>
+  {% if *newsletter_link %}
+    <a class="profile-nav-link" href="/profile/newsletter"{% if active == "newsletter" %} aria-current="page"{% endif %}>Newsletter</a>
+  {% endif %}
   <a class="profile-nav-link" href="/profile/session"{% if active == "session" %} aria-current="page"{% endif %}>Sessions</a>
   <a class="profile-nav-link" href="/profile/applications"{% if active == "applications" %} aria-current="page"{% endif %}>Applications</a>
   {% if *shared_accounts_link || active == "delegations" %}

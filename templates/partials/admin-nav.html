@@ -1,6 +1,6 @@
 {% import "partials/icon.html" as icon %}
 {% import "partials/delegation-nav-count.html" as delegation_nav_count %}
-{% macro admin_nav(active: str, user_count: i32 = -1, group_count: i32 = -1, attribute_count: i32 = -1, apps: Option<&Vec<crate::web::page::NavApp>> = None, current_app_id: i64 = -1, delegation_count: i32 = -1, license: bool = false, organization: bool = false) -%}
+{% macro admin_nav(active: str, user_count: i32 = -1, group_count: i32 = -1, attribute_count: i32 = -1, apps: Option<&Vec<crate::web::page::NavApp>> = None, current_app_id: i64 = -1, delegation_count: i32 = -1, license: bool = false, organization: bool = false, custom_domain: bool = true) -%}
 <aside class="admin-nav" aria-label="Org admin sections">
   <span class="admin-nav-section">Manage</span>
   <a class="admin-nav-link {% if active == "users" %}is-active{% endif %}" href="/admin/users">
@@ -48,10 +48,12 @@
     <span class="admin-nav-label">Delegations</span>
     {% if *delegation_count >= 0 %}{{ delegation_nav_count::delegation_nav_count(count = delegation_count) }}{% endif %}
   </a>
+  {% if *custom_domain %}
   <a class="admin-nav-link {% if active == "domain" %}is-active{% endif %}" href="/admin/domain">
     {{ icon::icon(name = "globe") }}
     <span class="admin-nav-label">Custom domain</span>
   </a>
+  {% endif %}
   <a class="admin-nav-link {% if active == "api-access" %}is-active{% endif %}" href="/admin/api-access">
     {{ icon::icon(name = "code") }}
     <span class="admin-nav-label">API access</span>

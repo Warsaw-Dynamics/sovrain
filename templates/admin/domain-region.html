@@ -42,7 +42,7 @@
           {% if view.has_host_error() %}
             <span class="invalid-feedback d-block" role="alert">{{ view.error }}</span>
           {% endif %}
-          <span class="form-text">A subdomain you control, for example login.acme.com. A trailing dot and upper case are fine. Not allowed: an IP address or an address under {{ view.landing_host() }}.</span>
+          <span class="form-text">A subdomain you control, for example login.example.com. A trailing dot and upper case are fine. Not allowed: an IP address or an address under {{ view.landing_host() }}.</span>
         </div>
       </div>
       <div class="card-footer domain-foot">
@@ -253,7 +253,7 @@
     <dialog class="modal domain-modal" id="domain-promote-modal" aria-labelledby="domain-promote-title">
       <div class="modal-header"><h3 class="modal-title" id="domain-promote-title">Activate {{ view.host }}?</h3></div>
       <div class="modal-body">
-        <p>Sign-in moves to <strong>{{ view.host }}</strong>. Everyone is signed out and signs in again.</p>
+        <p>Sign-in moves to <strong>{{ view.host }}</strong>. Everyone signs in once more at the new address; sessions at the old one are not ended, and refresh tokens keep working.</p>
         {# one row per change: what it is, the old value struck through, then the new one #}
         <div class="act-changes">
           <div class="act-k">OIDC issuer</div><div class="act-old"><s><code>{{ view.platform_origin }}</code></s></div><div class="act-arrow" aria-hidden="true">&rarr;</div><div class="act-new"><code>{{ view.issuer() }}</code></div>

@@ -14,7 +14,7 @@ pub const ALLOWED_WHILE_LOCKED: &[&str] = &[
     "/login/reset", "/login/reset/confirm", "/login/reset/code", "/login/reset/password", "/login/ask-admin",
     "/login/verify/lost", "/login/recover", "/login/recover/begin", "/login/recover/confirm",
     "/login/verify", "/login/enrol", "/login/enrol/totp", "/login/enrol/totp/confirm", "/login/enrol/keys",
-    "/login/enrol/passkeys", "/login/enrol/keys/confirm", "/login/enrol/skip",
+    "/login/enrol/passkeys", "/login/enrol/keys/confirm", "/login/enrol/skip", "/login/resume",
     "/admin/license", "/admin/license/billing", "/admin/license/trial-notice/close",
     "/admin/organization", "/admin/organization/delete", "/admin/organization/cancel",
     "/admin/organization/accept-terms",

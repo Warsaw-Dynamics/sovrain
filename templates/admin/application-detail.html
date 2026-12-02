@@ -15,7 +15,7 @@
 {% import "admin/application-activity.html" as application_activity %}
 {% call layout::layout(title = view.app.name ~ " · Applications", csrf_token = page.csrf_token, current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
   <div class="admin">
-    {{ admin_nav::admin_nav(active = "applications", apps = Some(page.nav.apps), current_app_id = view.app.id, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    {{ admin_nav::admin_nav(active = "applications", apps = Some(page.nav.apps), current_app_id = view.app.id, license = page.chrome.license_nav, organization = page.nav.owner, custom_domain = !page.chrome.selfhost) }}
     <main class="admin-main admin-main-detail">
 
       <ol class="breadcrumb">

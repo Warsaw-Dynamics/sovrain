@@ -8,7 +8,7 @@
     current_theme = page.current_theme) %}
   {% if let Some(current_user) = page.current_user %}
   <main class="profile-shell">
-    {{ profile_nav::profile_nav(active = "mail-log", shared_accounts_link = page.shared_accounts_link) }}
+    {{ profile_nav::profile_nav(active = "mail-log", shared_accounts_link = page.shared_accounts_link, newsletter_link = page.newsletter_link) }}
 
     <div class="profile-shell-content">
       <header class="profile-shell-header">

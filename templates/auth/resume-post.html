@@ -1,0 +1,63 @@
+{% import "authLayout.html" as auth_layout %}
+{% call auth_layout::auth_layout(title = "Finishing what you started", csrf_token = page.csrf_token) %}
+  <div class="login">
+    <header class="login-header">
+      <div>
+        <h1 class="login-title">Finishing what you started</h1>
+        <p class="login-subtitle">You signed in again, so Sovrain now does what you asked for.</p>
+      </div>
+    </header>
+
+    <section class="card card-body">
+      <p class="cluster m-0" id="resume-busy"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> One moment&hellip;</p>
+      <form id="resume-form" method="post" action="{{ pending.posted.path }}"
+            data-htmx="{{ pending.htmx }}" data-after="{{ pending.after }}">
+        <input type="hidden" name="csrf" value="{{ page.csrf_token }}">
+        {% for (name, value) in pending.posted.fields %}
+          <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+        <noscript><button class="btn btn-primary w-100" type="submit">Continue</button></noscript>
+      </form>
+      <div class="alert alert-danger m-0" id="resume-error" role="alert" hidden></div>
+      <a class="btn btn-ghost w-100" id="resume-back" href="{{ back|href }}" hidden>Back</a>
+    </section>
+  </div>
+
+  {% raw %}<script>
+    // Sent at once, as the person already asked for it before the sign-in. A post htmx sent answers with a fragment
+    // or a bare 204, so it goes in the background like htmx would send it, and the browser then opens the page it
+    // came from. A refusal comes as an error toast in HX-Trigger and is shown here.
+    (function () {
+      var form = document.getElementById('resume-form');
+      function show(message) {
+        document.getElementById('resume-busy').hidden = true;
+        var error = document.getElementById('resume-error');
+        error.textContent = message;
+        error.hidden = false;
+        document.getElementById('resume-back').hidden = false;
+      }
+      function refusal(response) {
+        var toast = null;
+        try { toast = JSON.parse(response.headers.get('HX-Trigger') || '{}').showToast; } catch (e) { toast = null; }
+        if (toast && toast.level === 'error') return [toast.title, toast.body].filter(Boolean).join(': ');
+        if (!response.ok) return 'Sovrain could not finish it (' + response.status + '). Go back and try again.';
+        return null;
+      }
+      // A kept field named "action" or "submit" shadows the form's own property of that name.
+      if (form.getAttribute('data-htmx') !== 'true') {
+        HTMLFormElement.prototype.submit.call(form);
+        return;
+      }
+      fetch(form.getAttribute('action'), {
+        method: 'POST',
+        body: new URLSearchParams(new FormData(form)),
+        headers: { 'HX-Request': 'true' },
+        credentials: 'same-origin'
+      }).then(function (response) {
+        var problem = refusal(response);
+        if (problem) { show(problem); return; }
+        window.location.replace(response.headers.get('HX-Redirect') || form.getAttribute('data-after'));
+      }).catch(function () { show('Sovrain could not finish it. Go back and try again.'); });
+    })();
+  </script>{% endraw %}
+{% endcall %}

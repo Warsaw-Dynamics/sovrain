@@ -69,6 +69,21 @@ pub struct Config {
     /// may call the sign-up endpoints, and `/register` sends visitors there; unset keeps sign-up on this server.
     pub signup_origin: Option<String>,
     pub require_terms: bool,
+    /// `IDP_TRAFLY_URL` and `IDP_TRAFLY_NEWSLETTER_KEY`: Trafly's newsletter, managed on `/profile/newsletter`; `None`
+    /// hides that page.
+    pub newsletter: Option<Trafly>,
+}
+
+#[derive(Clone)]
+pub struct Trafly {
+    pub url: String,
+    pub token: String,
+}
+
+impl std::fmt::Debug for Trafly {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Trafly").field("url", &self.url).field("token", &REDACTED).finish()
+    }
 }
 
 impl std::fmt::Debug for Config {
@@ -104,6 +119,7 @@ impl std::fmt::Debug for Config {
             .field("analytics_url", &self.analytics_url)
             .field("signup_origin", &self.signup_origin)
             .field("require_terms", &self.require_terms)
+            .field("newsletter", &self.newsletter)
             .finish()
     }
 }
@@ -364,6 +380,7 @@ impl Config {
             analytics_url: analytics_url(&vars)?,
             signup_origin: signup_origin(&vars)?,
             require_terms: require_terms(&vars)?,
+            newsletter: if selfhost { None } else { newsletter(&vars)? },
         };
         Ok(cfg)
     }
@@ -503,6 +520,40 @@ fn analytics_url(vars: &Vars) -> Result<Option<String>> {
         bail!("IDP_ANALYTICS_URL must be an https URL such as 'https://www.sovrain.app/p', got '{url}'");
     }
     Ok(Some(url.trim_end_matches('/').to_string()))
+}
+
+const TRAFLY_TOKEN_MAX: usize = 512;
+
+fn newsletter(vars: &Vars) -> Result<Option<Trafly>> {
+    match (vars.get("IDP_TRAFLY_URL"), vars.get("IDP_TRAFLY_NEWSLETTER_KEY")) {
+        (None, None) => Ok(None),
+        (Some(url), Some(key)) => Ok(Some(trafly_at(url, key)?)),
+        (Some(_), None) => bail!("IDP_TRAFLY_URL needs IDP_TRAFLY_NEWSLETTER_KEY, the newsletter token made in Trafly"),
+        (None, Some(_)) => bail!("IDP_TRAFLY_NEWSLETTER_KEY needs IDP_TRAFLY_URL, the Trafly it belongs to"),
+    }
+}
+
+fn trafly_at(url: &str, key: &str) -> Result<Trafly> {
+    let is_origin = reqwest::Url::parse(url).is_ok_and(|u| {
+        let local = u.scheme() == "http" && u.host_str().is_some_and(is_loopback);
+        (u.scheme() == "https" || local)
+            && u.host_str().is_some()
+            && u.username().is_empty()
+            && u.path() == "/"
+            && u.query().is_none()
+            && u.fragment().is_none()
+    });
+    if !is_origin {
+        bail!("IDP_TRAFLY_URL must be an https origin without a path (http only for localhost), such as 'https://trafly.app', got '{url}'");
+    }
+    if key.len() > TRAFLY_TOKEN_MAX || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        bail!("IDP_TRAFLY_NEWSLETTER_KEY must be at most {TRAFLY_TOKEN_MAX} printable characters without spaces");
+    }
+    Ok(Trafly { url: url.trim_end_matches('/').to_string(), token: key.to_string() })
+}
+
+fn is_loopback(host: &str) -> bool {
+    host == "localhost" || host == "127.0.0.1"
 }
 
 fn signup_origin(vars: &Vars) -> Result<Option<String>> {
@@ -789,6 +840,37 @@ mod tests {
         // then
         assert_eq!(cfg.stats_excluded_orgs, ["sv", "acme-test", "demo"]);
         assert!(Config::from_vars(&vars(&[("HOME", "/tmp")])).unwrap().stats_excluded_orgs.is_empty());
+    }
+
+    #[test]
+    fn should_read_the_newsletter_origin_and_key_together_or_not_at_all() {
+        // given
+        let with = |pairs: &[(&str, &str)]| {
+            let mut all = vec![("HOME", "/tmp")];
+            all.extend_from_slice(pairs);
+            Config::from_vars(&vars(&all))
+        };
+        let key = ("IDP_TRAFLY_NEWSLETTER_KEY", "tft_news");
+        // when
+        let both = with(&[("IDP_TRAFLY_URL", "https://trafly.app/"), key]).unwrap();
+        let local = with(&[("IDP_TRAFLY_URL", "http://127.0.0.1:4100"), key]).unwrap();
+        let neither = with(&[]).unwrap();
+        let refused = [
+            with(&[("IDP_TRAFLY_URL", "https://trafly.app")]),
+            with(&[key]),
+            with(&[("IDP_TRAFLY_URL", "http://trafly.app"), key]),
+            with(&[("IDP_TRAFLY_URL", "https://trafly.app/api"), key]),
+            with(&[("IDP_TRAFLY_URL", "https://trafly.app:99999"), key]),
+            with(&[("IDP_TRAFLY_URL", "https://trafly.app?x=1"), key]),
+            with(&[("IDP_TRAFLY_URL", "https://trafly.app"), ("IDP_TRAFLY_NEWSLETTER_KEY", "a b")]),
+        ];
+        // then
+        let newsletter = both.newsletter.unwrap();
+        assert_eq!((newsletter.url.as_str(), newsletter.token.as_str()), ("https://trafly.app", "tft_news"));
+        assert!(!format!("{newsletter:?}").contains("tft_news"));
+        assert_eq!(local.newsletter.unwrap().url, "http://127.0.0.1:4100");
+        assert!(neither.newsletter.is_none());
+        assert!(refused.iter().all(|cfg| cfg.as_ref().is_err_and(|error| error.to_string().contains("IDP_TRAFLY"))));
     }
 
     #[test]

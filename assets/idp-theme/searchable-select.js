@@ -173,7 +173,8 @@
 
   function followFloating() {
     floating.forEach(function (trigger, popup) {
-      if (trigger.isConnected && trigger.closest(SCROLLER)) place(popup, trigger); else land(popup);
+      // A hidden tab keeps the trigger in the page but with no box; following it would never stop.
+      if (trigger.isConnected && trigger.getClientRects().length > 0 && trigger.closest(SCROLLER)) place(popup, trigger); else land(popup);
     });
     following = floating.size > 0;
     if (following) requestAnimationFrame(followFloating);

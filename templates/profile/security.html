@@ -8,7 +8,7 @@
     current_theme = page.current_theme) %}
   {% if let Some(current_user) = page.current_user %}
   <main class="profile-shell">
-    {{ profile_nav::profile_nav(active = "security", shared_accounts_link = page.shared_accounts_link) }}
+    {{ profile_nav::profile_nav(active = "security", shared_accounts_link = page.shared_accounts_link, newsletter_link = page.newsletter_link) }}
 
     <div class="profile-shell-content">
       <header class="profile-shell-header">
@@ -124,7 +124,8 @@
           <h2 class="danger-title">Remove a second factor</h2>
           <p class="danger-desc">Keep a spare: an account whose only second factor is gone has no
             way back in.</p>
-          <form class="form" method="post" action="/profile/security/factors/remove">
+          <form class="form" method="post" action="/profile/security/factors/remove"
+                data-confirm="Remove {choice}? It stops working for signing in at once.">
             <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
             <div class="field">
               <label class="form-label" for="factor">Second factor</label>

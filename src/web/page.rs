@@ -198,6 +198,8 @@ pub struct PageChrome {
     pub banner: Option<crate::web::banner::Banner>,
     pub signup_closed: bool,
     pub license_nav: bool,
+    /// A self-hosted server: no custom domain, since the operator's proxy holds the certificates.
+    pub selfhost: bool,
     /// Plausible proxy base, set only on the landing host's pages for visitors without a session.
     pub analytics_url: Option<String>,
 }
@@ -419,6 +421,8 @@ pub struct Page {
     pub nav: AdminNav,
     /// Whether the profile navigation offers "Shared accounts" (delegation is on for the org).
     pub shared_accounts_link: bool,
+    /// Whether the profile navigation offers "Newsletter" (Trafly's newsletter is configured).
+    pub newsletter_link: bool,
     pub quote: Quote,
 }
 
@@ -433,6 +437,7 @@ impl Default for Page {
             chrome: PageChrome::default(),
             nav: AdminNav::default(),
             shared_accounts_link: true,
+            newsletter_link: false,
             quote: Quote::any(),
         }
     }
@@ -1250,6 +1255,7 @@ mod tests {
                 r#"<body hx-headers:inherited="{&#34;X-CSRF-Token&#34;:&#34;tok&#34;}">"#,
                 r#"<div class="org-bar">"#,
                 r#"<span class="org-bar-name">acme</span>"#,
+                r#"<span class="badge">admin</span>"#,
                 r#"<summary class="account-menu-trigger" aria-label="Account menu for alice">"#,
                 r#"data-theme-set="dark" aria-pressed="true""#,
                 r#"<input type="hidden" name="csrf" value="tok" />"#,
@@ -1301,6 +1307,33 @@ mod tests {
                 r#"plausible.init({ endpoint: "https://www.sovrain.app/p/e" })"#,
             ],
         );
+    }
+
+    #[test]
+    fn should_name_the_organization_without_the_admin_badge_when_nobody_is_signed_in() {
+        // given the page after a backup import, which signs everyone out
+        let page = Page {
+            org_name: Some("acme".to_owned()),
+            ..Page::default()
+        };
+
+        // when
+        let html = FullLayout {
+            page,
+            title: "Backup imported",
+        }
+        .render()
+        .unwrap();
+
+        // then
+        assert_has(
+            &html,
+            &[
+                r#"<span class="org-bar-name">acme</span>"#,
+                r#"href="/login">Sign in</a>"#,
+            ],
+        );
+        assert_lacks(&html, &[r#"<span class="badge">admin</span>"#]);
     }
 
     #[test]

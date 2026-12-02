@@ -12,7 +12,7 @@
 {% import "admin/application-oidc-activity.html" as application_oidc_activity %}
 {% call layout::layout(title = view.app.name ~ " · Applications", csrf_token = page.csrf_token, current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
   <div class="admin">
-    {{ admin_nav::admin_nav(active = "applications", apps = Some(page.nav.apps), current_app_id = view.app.id, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    {{ admin_nav::admin_nav(active = "applications", apps = Some(page.nav.apps), current_app_id = view.app.id, license = page.chrome.license_nav, organization = page.nav.owner, custom_domain = !page.chrome.selfhost) }}
     <main class="admin-main admin-main-detail">
 
       <ol class="breadcrumb">
@@ -92,9 +92,37 @@
                        hx-post="{{ base }}/launcher" hx-trigger="input changed delay:600ms" hx-include="closest form" hx-swap="none" />
                 <span class="form-text">
                   Where the launcher tile sends the user. OpenID Connect sign-in always starts at the
-                  application, so without this the app has no tile.
+                  application, so without this or an Initiate login URI the app has no tile.
                 </span>
               </div>
+              <div class="field" data-save-scope>
+                <label class="form-label" for="a-initiate-login-uri">Initiate login URI {{ save_indicator::save_indicator() }}</label>
+                <input class="form-control form-control-code" id="a-initiate-login-uri" name="initiate_login_uri" type="url"{{ view.client.initiate_login_uri|attr("value") }} placeholder="https://app.example.com/oidc/login"
+                       hx-post="{{ base }}/oidc/initiate-login" hx-trigger="input changed delay:600ms" hx-swap="none" />
+                <span class="form-text">
+                  The application's address that starts a sign-in here. When set, the launcher tile opens it
+                  with this organization as <code class="code-inline">iss</code>, instead of the launcher URL.
+                </span>
+              </div>
+              {% if view.client.has_registration_token() %}
+                <div class="field">
+                  <span class="form-label">Application's own token <span class="badge">registered dynamically</span></span>
+                  <div class="credential">
+                    <span class="credential-value credential-value-masked">••••••••••••••••••••••••</span>
+                    <span class="credential-actions">
+                      <button class="btn btn-danger btn-sm" type="button"
+                              hx-post="{{ base }}/oidc/detach-registration" hx-swap="none"
+                              hx-confirm="Remove this application's own token? It cannot be given back. After that only an administrator can delete the application.">Remove token</button>
+                    </span>
+                  </div>
+                  <span class="form-text">
+                    This application registered itself and got this token in the answer. With it the application
+                    can read and delete its own registration. It is not the registration token on the
+                    Applications page, which lets new applications register and stays as it is. After removal
+                    only an administrator can delete this application.
+                  </span>
+                </div>
+              {% endif %}
             </div>
           </div>
         </section>

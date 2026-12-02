@@ -2980,6 +2980,27 @@ select:has(+ .ts-wrapper) {
   font-size: inherit;
 }
 .ts-wrapper .ts-control input::placeholder { color: var(--color-placeholder); }
+.ts-wrapper.multi .ts-control > div {
+  margin: 0 var(--space-1) var(--space-1) 0;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-fg) !important;
+  background: var(--color-surface-subtle) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-md);
+}
+.ts-wrapper.multi .ts-control > div.active {
+  background: var(--color-accent-soft) !important;
+  border-color: var(--color-accent-line) !important;
+}
+.ts-wrapper.plugin-remove_button:not(.rtl) .item .remove {
+  margin-left: 2px;
+  padding: 0 6px;
+  border-left: 0;
+  font-size: 1rem;
+  color: var(--color-fg-subtle);
+}
+.ts-wrapper.plugin-remove_button .item .remove:hover { background: none; color: var(--color-danger-fg); }
 /* Disabled (the select's own flag) or locked (inside a disabled fieldset) reads like .form-select:disabled. */
 .ts-wrapper.disabled .ts-control,
 .ts-wrapper.locked .ts-control {

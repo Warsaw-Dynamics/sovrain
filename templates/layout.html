@@ -40,7 +40,7 @@
             {{ brand_mark::brand_mark(chrome = chrome) }}
             <span class="navbar-sep"></span>
             <span class="org-bar-name">{{ org }}</span>
-            <span class="badge">admin</span>
+            {% if current_user.is_some() %}<span class="badge">admin</span>{% endif %}
           </div>
         {% endif %}
         <div class="cluster">

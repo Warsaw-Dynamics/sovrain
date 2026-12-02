@@ -243,7 +243,8 @@ async fn save(
     let policy = policy_of(&parse_urlencoded(&body), None)?;
     let view = PolicyView::of(policy);
     // The policy decides who can take over an account, so it needs a recent sign-in like the reset links do.
-    // The sign-in comes back to the page with this change still on it, so the admin does not lose it.
+    // After the sign-in the change is offered again (`web::resume`); when it cannot be kept, the sign-in comes back
+    // to the page with the change still on it, so the admin does not lose it.
     app.require_fresh(&session, &unsaved_page(&view))?;
     let (admin_id, login, detail, now) = (session.user.id, session.user.login.clone(), describe(&view), app.now());
     org.write(move |tx| {

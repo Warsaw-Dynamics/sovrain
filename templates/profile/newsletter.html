@@ -1,0 +1,79 @@
+{% import "layout.html" as layout %}
+{% import "partials/profile-nav.html" as profile_nav %}
+{% call layout::layout(
+    title = "Newsletter",
+    csrf_token = page.csrf_token,
+    current_user = page.current_user.as_ref(),
+    current_theme = page.current_theme) %}
+  <main class="profile-shell">
+    {{ profile_nav::profile_nav(active = "newsletter", shared_accounts_link = page.shared_accounts_link, newsletter_link = page.newsletter_link) }}
+
+    <div class="profile-shell-content">
+      <header class="profile-shell-header">
+        <h1 class="profile-shell-title">Newsletter</h1>
+        {% if let Some(form) = form %}
+          <p class="profile-shell-subtitle">{{ form.name }} for {{ form.email }}{% if form.pending %}: waiting for you to confirm by email{% else if !form.subscribed %}: not subscribed{% endif %}.</p>
+        {% endif %}
+      </header>
+
+      {% if let Some(notice) = notice %}
+        <div class="alert alert-success">{{ notice }}</div>
+      {% endif %}
+      {% if let Some(error) = error %}
+        <div class="alert alert-danger">{{ error }}</div>
+      {% endif %}
+
+      {% if let Some(form) = form %}
+      <section class="card card-body">
+        <form class="form" method="post" action="/profile/newsletter">
+          <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+          <input type="hidden" name="email" value="{{ form.email }}" />
+          <fieldset class="field">
+            <legend class="form-label">Topics</legend>
+            {% for (topic, checked) in form.topics %}
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="topic-{{ topic.id }}" name="topic" value="{{ topic.id }}"{% if *checked %} checked{% endif %} />
+                <label class="form-check-label" for="topic-{{ topic.id }}">{{ topic.name }}</label>
+                {% if !topic.about.is_empty() %}<div class="form-text">{{ topic.about }}</div>{% endif %}
+              </div>
+            {% endfor %}
+          </fieldset>
+          {% if !form.digests.is_empty() %}
+            <fieldset class="field">
+              <legend class="form-label">Digest</legend>
+              {% for (digest, checked) in form.digests %}
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" id="digest-{{ digest.id }}" name="digest" value="{{ digest.id }}"{% if *checked %} checked{% endif %} />
+                  <label class="form-check-label" for="digest-{{ digest.id }}">{{ digest.name }}</label>
+                </div>
+              {% endfor %}
+              <div class="form-check">
+                <input class="form-check-input" type="radio" id="digest-none" name="digest" value="none"{% if form.no_digest %} checked{% endif %} />
+                <label class="form-check-label" for="digest-none">None: only the big announcements</label>
+              </div>
+            </fieldset>
+          {% endif %}
+          {% if form.terms_needed %}
+            <div class="field form-check">
+              <input class="form-check-input" type="checkbox" id="terms" name="terms" value="on" required />
+              <label class="form-check-label" for="terms">{{ form.consent_text }}{% if form.terms_url.starts_with("https://") %} (<a href="{{ form.terms_url }}" target="_blank" rel="noopener">newsletter terms</a>){% endif %}</label>
+            </div>
+          {% endif %}
+          <button class="btn btn-primary" type="submit">{% if form.subscribed %}Save{% else %}Subscribe{% endif %}</button>
+        </form>
+      </section>
+
+      {% if form.subscribed %}
+        <section class="card card-body mt-3">
+          <form class="form" method="post" action="/profile/newsletter/unsubscribe">
+            <input type="hidden" name="csrf" value="{{ page.csrf_token }}" />
+            <input type="hidden" name="email" value="{{ form.email }}" />
+            <p>Stop every newsletter email to {{ form.email }}. Emails about your account and its security still come.</p>
+            <button class="btn btn-secondary" type="submit">Unsubscribe from everything</button>
+          </form>
+        </section>
+      {% endif %}
+      {% endif %}
+    </div>
+  </main>
+{% endcall %}

@@ -1,9 +1,10 @@
 {% import "layout.html" as layout %}
 {% import "partials/admin-nav.html" as admin_nav %}
 {% import "admin/applications-region.html" as applications_region %}
+{% import "admin/client-registration-region.html" as client_registration_region %}
 {% call layout::layout(title = "Applications", csrf_token = page.csrf_token, current_user = page.current_user.as_ref(), org_name = page.org_name.as_deref()) %}
   <div class="admin">
-    {{ admin_nav::admin_nav(active = "applications", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    {{ admin_nav::admin_nav(active = "applications", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, license = page.chrome.license_nav, organization = page.nav.owner, custom_domain = !page.chrome.selfhost) }}
     <main class="admin-main">
       <div class="panel-head">
         <div>
@@ -32,6 +33,8 @@
 
         {{ applications_region::applications_region(view = view) }}
       </form>
+
+      {{ client_registration_region::client_registration_region(card = card) }}
     </main>
   </div>
 {% endcall %}

@@ -398,13 +398,19 @@ INSERT INTO a VALUES (1);
         // given / when
         let (org, node) = (parse(ORG).unwrap(), parse(NODE).unwrap());
         // then
-        assert_eq!((org.len(), node.len()), (30, 17));
+        assert_eq!((org.len(), node.len()), (31, 17));
         assert!(
-            org.iter()
+            org[..30]
+                .iter()
                 .chain(&node[..7])
                 .all(|set| set.md5.is_some() && !set.description.is_empty() && !set.sql.trim().is_empty())
         );
         assert!(node[7..].iter().all(|set| set.md5.is_none() && set.author == "Daniel Siara"));
+        assert!(
+            org[30..]
+                .iter()
+                .all(|set| set.md5.is_none() && !set.sql.trim().is_empty())
+        );
         assert!(
             org.iter().all(|set| set.file == "changelog-org.xml")
                 && node.iter().all(|set| set.file == "changelog-node.xml")
@@ -538,9 +544,16 @@ INSERT INTO a VALUES (1);
         )
     }
 
+    /// The changelog up to its first changeset without Java's `--md5`: Java's changesets all come first.
     fn java_part(changelog: &str) -> &str {
+        let is_rust_only = |at: &usize| {
+            let after_header = changelog[*at..].split_once('\n').map_or("", |(_, rest)| rest);
+            !after_header.starts_with("--md5 ")
+        };
         changelog
-            .find("--changeset Daniel Siara:")
+            .match_indices("--changeset ")
+            .map(|(at, _)| at)
+            .find(is_rust_only)
             .map_or(changelog, |rust_only| &changelog[..rust_only])
     }
 
@@ -583,7 +596,7 @@ INSERT INTO a VALUES (1);
     }
 
     #[test]
-    fn should_find_a_java_created_database_up_to_date() {
+    fn should_run_only_the_rust_changesets_on_a_java_created_database() {
         // given: a copy of the org database Java wrote
         let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/java/data/orgs/acme.db");
         if !source.exists() {
@@ -597,6 +610,7 @@ INSERT INTO a VALUES (1);
         // when
         let ran = migrate(&mut db, ORG).unwrap();
         // then
-        assert_eq!(ran, 0);
+        let rust_only = parse(ORG).unwrap().iter().filter(|set| set.md5.is_none()).count();
+        assert_eq!(ran, rust_only);
     }
 }

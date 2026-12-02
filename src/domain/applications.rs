@@ -200,6 +200,15 @@ pub fn group_access_of(db: &Connection, app_id: i64) -> Result<Vec<GroupAccess>>
     all(db, SQL, [app_id])
 }
 
+/// The groups "Add group" offers: every group that has no access to the application yet.
+pub fn groups_without_access(db: &Connection, app_id: i64) -> Result<Vec<super::groups::Group>> {
+    let sql = format!(
+        "SELECT {} FROM groups WHERE id NOT IN (SELECT group_id FROM application_group_access WHERE application_id = ?1) ORDER BY id",
+        super::groups::COLUMNS
+    );
+    all(db, &sql, [app_id])
+}
+
 fn find_access_id(db: &Connection, app_id: i64, group_id: i64) -> Result<Option<i64>> {
     scalar(
         db,
@@ -402,6 +411,12 @@ fn set_status(db: &Connection, id: i64, status: AppStatus, now: Ts) -> Result<()
 
 pub fn enable(tx: &Transaction<'_>, id: i64, now: Ts) -> Result<()> {
     set_status(tx, id, AppStatus::Active, now)
+}
+
+/// For an application created in the same transaction: nobody is signed in to it yet, so `disable` has nothing
+/// to end.
+pub fn start_disabled(tx: &Transaction<'_>, id: i64, now: Ts) -> Result<()> {
+    set_status(tx, id, AppStatus::Disabled, now)
 }
 
 /// Ends nothing that was shared for the application: the sign-in gates refuse a disabled one, and the shares
@@ -1045,6 +1060,18 @@ mod tests {
                 ("Zeta", 1, Some(""))
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn should_offer_only_groups_without_access_to_the_application() {
+        // given Engineering has access to the application
+        let (t, app, group, _, _) = fixture().await;
+        // when
+        let offered = t.org.read(move |db| groups_without_access(db, app)).await.unwrap();
+        // then
+        let ids: Vec<i64> = offered.iter().map(|g| g.id).collect();
+        assert!(!ids.contains(&group), "{ids:?}");
+        assert!(offered.iter().any(|g| g.name == "All"), "{ids:?}");
     }
 
     #[tokio::test]

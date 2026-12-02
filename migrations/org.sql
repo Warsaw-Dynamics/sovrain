@@ -727,3 +727,11 @@ CREATE TABLE avatar_settings (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 style TEXT NOT NULL,
                 updated_at TEXT NOT NULL);
+
+--changeset Mariusz Szymański:org-026-oidc-dynamic-registration logicalFilePath:changelog-org.xml
+ALTER TABLE oidc_clients ADD COLUMN initiate_login_uri TEXT;
+ALTER TABLE oidc_clients ADD COLUMN registration_token_hash BLOB;
+CREATE TABLE oidc_registration_policy (
+                id                        INTEGER PRIMARY KEY CHECK (id = 1),
+                initial_access_token_hash BLOB    NOT NULL,
+                updated_at                TEXT    NOT NULL);

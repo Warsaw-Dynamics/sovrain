@@ -1,4 +1,4 @@
-//! Outgoing mail: the 17 mail types and their texts, the `mail_log` row with secrets masked, the per-address
+//! Outgoing mail: the 19 mail types and their texts, the `mail_log` row with secrets masked, the per-address
 //! throttle with its block notice and resume code, the transports (SMTP relay, log, memory) and the bounded
 //! queue for delegation mails. Java: mail/**, web/auth/ResumeService, org/delegation/BoundedMailQueue.
 
@@ -31,7 +31,7 @@ macro_rules! mail_types {
         pub enum MailType { $($kind),+ }
 
         impl MailType {
-            pub const ALL: [MailType; 17] = [$(MailType::$kind),+];
+            pub const ALL: [MailType; 19] = [$(MailType::$kind),+];
 
             fn text(self) -> (&'static str, &'static str) {
                 match self { $(MailType::$kind => ($name, $label)),+ }
@@ -58,6 +58,8 @@ mail_types! {
     TwoStepResetByAdmin => ("TWO_STEP_RESET_BY_ADMIN", "Two-step reset by an admin"),
     FactorRemovedByAdmin => ("FACTOR_REMOVED_BY_ADMIN", "Second factor removed by an admin"),
     OrgDeletionScheduled => ("ORG_DELETION_SCHEDULED", "Organization deletion scheduled"),
+    ProfileEmailVerify => ("PROFILE_EMAIL_VERIFY", "Email verification from profile"),
+    PasswordChangedInProfile => ("PASSWORD_CHANGED_IN_PROFILE", "Password changed in profile"),
 }
 
 /// Subject, body and the parameters the mail log must not keep.
@@ -91,6 +93,11 @@ impl MailType {
                 "Hi,\n\nTo finish creating your account, click this link:\n\n    {{baseUrl}}/verify-email?token={{token}}\n\nOr paste this code at {{baseUrl}}/verify-email:\n\n    {{code}}\n\nThe link and code expire in 7 days.\n",
                 &["token", "code"],
             ),
+            MailType::ProfileEmailVerify => (
+                "Verify your {{appName}} email — code: {{code}}",
+                "Hi,\n\nTo confirm this email address for your account, click this link:\n\n    {{baseUrl}}/verify-email?token={{token}}\n\nOr paste this code at {{baseUrl}}/verify-email:\n\n    {{code}}\n\nThe link and code expire in 7 days. If you did not add this address, ignore this email.\n",
+                &["token", "code"],
+            ),
             MailType::LoginViaLink => (
                 "Your {{appName}} login link",
                 "Sign in here: {{baseUrl}}/auth/magic?token={{token}}",
@@ -118,6 +125,11 @@ impl MailType {
             MailType::PasswordChanged => (
                 "Your {{appName}} password was changed",
                 "Hi,\n\nThe password of {{login}} was just changed with a reset link.\n\nIf this was not you, contact your administrator.\n",
+                &[],
+            ),
+            MailType::PasswordChangedInProfile => (
+                "Your {{appName}} password was changed",
+                "Hi,\n\nThe password of {{login}} was just changed in Profile & settings, and every other session was\nsigned out.\n\nIf this was not you, contact your administrator.\n",
                 &[],
             ),
             MailType::TwoStepReset => (
@@ -168,7 +180,7 @@ impl MailType {
     fn requires_verified_recipient(self) -> bool {
         !matches!(
             self,
-            MailType::RegisterVerify | MailType::OrgInvite | MailType::BlockNotification
+            MailType::RegisterVerify | MailType::ProfileEmailVerify | MailType::OrgInvite | MailType::BlockNotification
         )
     }
 }
@@ -177,7 +189,7 @@ const MASKED: &str = "***";
 pub const THROTTLE_WINDOW: Duration = Duration::from_secs(3600);
 pub const THROTTLE_THRESHOLD: i64 = 5;
 const BLOCK_NOTIFICATION_COOLDOWN: Duration = Duration::from_secs(3600);
-const COUNTED_TYPES: &str = "'REGISTER_VERIFY', 'LOGIN_VIA_LINK', 'PASSWORD_RESET'";
+const COUNTED_TYPES: &str = "'REGISTER_VERIFY', 'PROFILE_EMAIL_VERIFY', 'LOGIN_VIA_LINK', 'PASSWORD_RESET'";
 pub const DELEGATION_LIMIT: i64 = 30;
 pub(crate) const RESUME_TOKEN_TTL: Duration = Duration::from_secs(24 * 3600);
 const RESUME_OVERRIDE: Duration = Duration::from_secs(24 * 3600);
@@ -1238,6 +1250,8 @@ mod tests {
             "TWO_STEP_RESET_BY_ADMIN",
             "FACTOR_REMOVED_BY_ADMIN",
             "ORG_DELETION_SCHEDULED",
+            "PROFILE_EMAIL_VERIFY",
+            "PASSWORD_CHANGED_IN_PROFILE",
         ];
         // when
         let names: Vec<&str> = MailType::ALL.iter().map(|t| t.name()).collect();
@@ -1246,7 +1260,7 @@ mod tests {
         assert_eq!(MailType::TwoStepResetByAdmin.display_number(), 15);
         assert_eq!(MailType::by_display_number(4), Some(MailType::BlockNotification));
         assert_eq!(MailType::by_display_number(0), None);
-        assert_eq!(MailType::by_display_number(18), None);
+        assert_eq!(MailType::by_display_number(20), None);
         assert_eq!(MailType::by_name("ORG_INVITE"), Some(MailType::OrgInvite));
     }
 
@@ -1255,6 +1269,7 @@ mod tests {
         // given
         let open = [
             MailType::RegisterVerify,
+            MailType::ProfileEmailVerify,
             MailType::OrgInvite,
             MailType::BlockNotification,
         ];
@@ -1269,7 +1284,8 @@ mod tests {
             [
                 MailType::RegisterVerify,
                 MailType::BlockNotification,
-                MailType::OrgInvite
+                MailType::OrgInvite,
+                MailType::ProfileEmailVerify
             ]
         );
         assert_eq!(open.len(), unverified_ok.len());

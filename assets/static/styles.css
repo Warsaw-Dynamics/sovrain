@@ -909,6 +909,9 @@ select.scim-user-picker + .ts-wrapper {
    relative times and error lines change length. Widths come from the <th> styles. */
 .scim-jobs-table { table-layout: fixed; }
 .scim-jobs-table td { overflow-wrap: anywhere; }
+/* The actions column shares the free width with Subject; a job's Details, Retry now and Cancel wrap when it runs out. */
+.scim-jobs-table th.row-actions { width: auto; }
+.scim-jobs-table td.row-actions:has(> .btn + .btn) { white-space: normal; }
 
 /* Icon-only copy button: the checkmark replaces the glyph, so the button never resizes. */
 [data-copy-pane] { padding: 0 var(--space-1); }
@@ -1152,9 +1155,9 @@ button.badge:focus-visible { outline: 2px solid var(--color-accent); outline-off
 .form-card .card-body .table-frame .table-responsive { margin-inline: 0; }
 .form-card .card-body:not(.card-body-flush) .table-responsive :is(th, td):first-child { padding-left: var(--space-5); }
 .form-card .card-body:not(.card-body-flush) .table-responsive :is(th, td):last-child { padding-right: var(--space-5); }
-.card:not(.form-card) .table-responsive { margin-inline: calc(var(--space-8) * -1); }
-.card:not(.form-card) .table-responsive :is(th, td):first-child { padding-left: var(--space-8); }
-.card:not(.form-card) .table-responsive :is(th, td):last-child { padding-right: var(--space-8); }
+.card:not(.form-card) .table-responsive { margin-inline: calc(var(--bs-card-spacer-x) * -1); }
+.card:not(.form-card) .table-responsive :is(th, td):first-child { padding-left: var(--bs-card-spacer-x); }
+.card:not(.form-card) .table-responsive :is(th, td):last-child { padding-right: var(--bs-card-spacer-x); }
 
 /* Edge-to-edge tables inside a flush card body. */
 .table-flush th:first-child, .table-flush td:first-child { padding-left: var(--space-5); }
@@ -1451,7 +1454,7 @@ input.form-switch-input:checked::before {
   border-radius: var(--radius-lg);
 }
 .mfa-qr svg { display: block; width: 100%; height: auto; }
-.mfa-secret { letter-spacing: 0.12em; }
+.mfa-secret { letter-spacing: 0.12em; word-break: normal; overflow-wrap: normal; }
 
 /* Device approval (/device) */
 .device-request { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-4); font-size: var(--text-sm); }
@@ -1781,6 +1784,9 @@ a.home-admin-stat:hover { border-color: var(--color-border-strong); }
   border-radius: var(--radius-lg);
 }
 .actions-field:has(> .backup-key) .btn { height: 2.75rem; }
+/* The theme sizes a plain list to its longest option; NameID formats are URNs too long for the window. */
+#nameid-fmt + .ts-wrapper .ts-dropdown { width: 100%; }
+#nameid-fmt + .ts-wrapper .ts-dropdown .option { white-space: normal; overflow-wrap: anywhere; }
 
 /* --- Custom domain ------------------------------------------ */
 .domain-sub { margin: var(--space-1) 0 0; max-width: 42rem; }

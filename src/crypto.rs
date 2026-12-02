@@ -41,6 +41,8 @@ const NANO_ALPHABET: &[u8] = b"_-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJK
 pub const DOMAIN_REAUTH: &str = "ra|";
 pub const DOMAIN_FRESH_FORM: &str = "fa|";
 pub const DOMAIN_DELEGATION: &str = "dlg|";
+pub const DOMAIN_RESUME: &str = "rs|";
+pub const DOMAIN_RESUME_BROWSER: &str = "rb|";
 
 // ---- random ---------------------------------------------------------------------------------------------------
 

@@ -15,10 +15,11 @@ use axum::routing::{get, post};
 use rusqlite::Connection;
 use serde::Deserialize;
 
-use super::applications::{Diagnostic, EventRow, is_on, recent_activity, refused, with_nav_apps};
+use super::applications::{Diagnostic, EventRow, is_on, recent_activity, refused, saved, with_nav_apps};
 use crate::domain::accounts::RequestMeta;
 use crate::domain::applications::{self as apps, App, AuthEvent, AuthEventKind, AuthResult, GroupAccess};
 use crate::domain::{attributes, groups};
+use crate::oidc::registration;
 use crate::oidc::{self, ClaimMapping, Client, ClientSettings, ClientType, RedirectUri, ScopeRelease, UriList};
 use crate::tenancy::Ts;
 use crate::web::oidc::provider;
@@ -59,6 +60,10 @@ pub fn routes() -> Router<AppState> {
         )
         .route("/admin/applications/{id}/oidc/backchannel", post(save_backchannel))
         .route("/admin/applications/{id}/oidc/frontchannel", post(save_frontchannel))
+        .route(
+            "/admin/applications/{id}/oidc/initiate-login",
+            post(save_initiate_login),
+        )
         .route("/admin/applications/{id}/oidc/post-logout", post(add_post_logout))
         .route(
             "/admin/applications/{id}/oidc/post-logout/{uri_id}/remove",
@@ -207,7 +212,8 @@ pub(super) fn source_attributes(db: &Connection) -> Result<Vec<String>> {
 
 pub(super) async fn detail(app: &AppState, org: &OrgCtx, page: Page, found: App) -> Result<Response, Error> {
     let now = app.now();
-    let endpoints = ProviderEndpoints::of(&provider(app, &org.0).await?.discovery())?;
+    let provider = provider(app, &org.0).await?;
+    let endpoints = ProviderEndpoints::of(&provider.run(|p| p.discovery()).await?)?;
     let id = found.id;
     let view = org
         .write(move |tx| {
@@ -218,7 +224,7 @@ pub(super) async fn detail(app: &AppState, org: &OrgCtx, page: Page, found: App)
                 redirect_uris: oidc::registered_uris(tx, UriList::Redirect, client.id)?,
                 post_logout_uris: oidc::registered_uris(tx, UriList::PostLogout, client.id)?,
                 group_access: apps::group_access_of(tx, id)?,
-                assignable_groups: groups::find_all(tx)?,
+                assignable_groups: apps::groups_without_access(tx, id)?,
                 claim_mappings: oidc::claim_mappings(tx, client.id)?,
                 scope_releases: oidc::describe_scopes(tx, client.id, &ALL_SCOPES)?,
                 available_source_attributes: source_attributes(tx)?,
@@ -527,6 +533,25 @@ async fn save_frontchannel(
         .await
         .map_err(refused)?;
     signout_region(&org, htmx, id, now).await
+}
+
+#[derive(Deserialize)]
+struct InitiateLoginForm {
+    initiate_login_uri: String,
+}
+
+async fn save_initiate_login(
+    State(app): State<AppState>,
+    org: OrgCtx,
+    Htmx(htmx): Htmx,
+    Path(id): Path<i64>,
+    Form(form): Form<InitiateLoginForm>,
+) -> Result<Response, Error> {
+    let now = app.now();
+    org.write(move |tx| registration::save_initiate_login_uri(tx, id, &form.initiate_login_uri, now))
+        .await
+        .map_err(refused)?;
+    Ok(saved(htmx, id))
 }
 
 // ---- claims -----------------------------------------------------------------------------------------------------

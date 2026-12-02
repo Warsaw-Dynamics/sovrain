@@ -79,15 +79,27 @@ pub fn find_user(db: &Connection, id: i64) -> Result<Option<User>> {
     one(db, &format!("{USER} WHERE id = ?1"), [id])
 }
 
-/// A login name, or — when it holds `@` — a verified email. Trimmed and lowercased first.
+/// A login name, or — when it holds `@` — a verified email, else a login name typed as an address (people invited
+/// by email get their address as login). Trimmed and lowercased first.
 pub fn find_by_identifier(db: &Connection, identifier: &str) -> Result<Option<User>> {
     let normalized = identifier.trim().to_lowercase();
     if normalized.contains('@') {
-        return one(
+        let verified = one(
             db,
             &format!("{USER} WHERE email_canonical = ?1 AND email_verified_at IS NOT NULL AND deleted_at IS NULL"),
+            [&normalized],
+        )?;
+        if verified.is_some() {
+            return Ok(verified);
+        }
+        // An invitation stores the address as typed, so the login is matched case-blind; two logins that differ
+        // only in case match neither.
+        let mut logins: Vec<User> = all(
+            db,
+            &format!("{USER} WHERE fold(login) = ?1 AND deleted_at IS NULL"),
             [normalized],
-        );
+        )?;
+        return Ok(if logins.len() == 1 { logins.pop() } else { None });
     }
     one(db, &format!("{USER} WHERE login = ?1"), [normalized])
 }
@@ -716,11 +728,16 @@ fn set_pending_email(tx: &Transaction<'_>, user_id: i64, email: &str, now: Ts) -
 
 /// A fresh link and code for the same pending address; `None` when there is nothing to verify. The reset
 /// links stay: nothing that proves the account changed.
-pub fn resend_verification(tx: &Transaction<'_>, user_id: i64, now: Ts) -> Result<Option<Verification>> {
-    let pending = find_user(tx, user_id)?
+/// The address the user has yet to verify, as typed.
+pub fn pending_email(db: &Connection, user_id: i64) -> Result<Option<String>> {
+    Ok(find_user(db, user_id)?
         .filter(|user| user.email_verified_at.is_none())
-        .and_then(|user| user.email);
-    let Some((_, original)) = pending else {
+        .and_then(|user| user.email)
+        .map(|(_, original)| original))
+}
+
+pub fn resend_verification(tx: &Transaction<'_>, user_id: i64, now: Ts) -> Result<Option<Verification>> {
+    let Some(original) = pending_email(tx, user_id)? else {
         return Ok(None);
     };
     set_pending_email(tx, user_id, &original, now)?;
@@ -822,23 +839,36 @@ pub fn set_password(tx: &Transaction<'_>, user_id: i64, hashed_password: &str, n
     clear_two_step_unproven(tx, user_id)
 }
 
-/// Changes the password when `current` is right; false otherwise. `cost` is the bcrypt cost of the new hash.
+/// A signed-in person's own password change: the current password, the new one and where the request came from.
+pub struct PasswordChange<'a> {
+    pub user_id: i64,
+    pub current: &'a str,
+    pub new: &'a str,
+    pub meta: RequestMeta,
+}
+
+/// Changes the password when `current` is right, with a "Password changed" security event; false otherwise.
+/// `cost` is the bcrypt cost of the new hash.
 pub async fn change_password(
     org: &std::sync::Arc<Org>,
-    user_id: i64,
-    passwords: (&str, &str),
+    change: PasswordChange<'_>,
     cost: u32,
     now: Ts,
 ) -> Result<bool> {
-    let (current, new) = passwords;
-    if !verify_password(org, user_id, current).await? {
+    let user_id = change.user_id;
+    if !verify_password(org, user_id, change.current).await? {
         return Ok(false);
     }
-    let new = new.to_string();
+    let new = change.new.to_string();
     let hashed = tokio::task::spawn_blocking(move || crypto::hash_password(&new, cost))
         .await
         .context("password hashing panicked")??;
-    org.write(move |tx| set_password(tx, user_id, &hashed, now)).await?;
+    let meta = change.meta;
+    org.write(move |tx| {
+        set_password(tx, user_id, &hashed, now)?;
+        super::events::record(tx, user_id, SecurityEventType::PasswordChanged, None, &meta, now)
+    })
+    .await?;
     Ok(true)
 }
 
@@ -886,6 +916,7 @@ security_events! {
     ),
     PasswordResetRequested => ("PASSWORD_RESET_REQUESTED", "Password reset requested"),
     PasswordReset => ("PASSWORD_RESET", "Password reset"),
+    PasswordChanged => ("PASSWORD_CHANGED", "Password changed"),
     ResetCodeAccepted => ("RESET_CODE_ACCEPTED", "Second factor passed for a password reset"),
     ResetBackupCodeUsed => ("RESET_BACKUP_CODE_USED", "Backup code used for a password reset"),
     DelegationCodeAccepted => (
@@ -912,6 +943,10 @@ security_events! {
     VaultUnlockFailed => ("VAULT_UNLOCK_FAILED", "Password manager unlock failed"),
     TwoStepSkipped => ("TWO_STEP_SKIPPED", "Two-step sign-in set-up skipped"),
     TwoStepPolicyChanged => ("TWO_STEP_POLICY_CHANGED", "Two-step sign-in policy changed"),
+    ClientRegistrationChanged => (
+        "CLIENT_REGISTRATION_CHANGED",
+        "Dynamic client registration changed",
+    ),
 }
 
 /// Where a request came from, as recorded with what it did: the socket address and the User-Agent.
@@ -1162,6 +1197,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_find_a_login_typed_as_an_address_unless_someone_has_it_as_a_verified_email() {
+        // given Tom, invited by email, replaced his address and has not verified the new one yet;
+        // Ada has a verified email that is also someone else's login
+        let t = testing::org().await;
+        let (tom, ada) = t
+            .org
+            .write(|tx| {
+                let tom = testing::user(tx, "Tom.Becker@acme.example");
+                set_pending_email(tx, tom, "tom@new.example", now())?;
+                let ada = testing::user(tx, "ada");
+                exec(
+                    tx,
+                    "UPDATE users SET email_canonical = 'shared@acme.example' WHERE id = ?1",
+                    [ada],
+                )?;
+                testing::user(tx, "shared@acme.example");
+                testing::user(tx, "Łukasz.Nowak@acme.example");
+                testing::user(tx, "Dup@acme.example");
+                testing::user(tx, "dup@acme.example");
+                Ok((tom, ada))
+            })
+            .await
+            .unwrap();
+        // when
+        let (by_login, by_email, accented, ambiguous) = t
+            .org
+            .read(|db| {
+                let by_login = find_by_identifier(db, " tom.becker@ACME.example ")?.map(|user| user.id);
+                let by_email = find_by_identifier(db, "shared@acme.example")?.map(|user| user.id);
+                let accented = find_by_identifier(db, "łukasz.nowak@acme.example")?.map(|user| user.login);
+                let ambiguous = find_by_identifier(db, "dup@acme.example")?.map(|user| user.login);
+                Ok((by_login, by_email, accented, ambiguous))
+            })
+            .await
+            .unwrap();
+        // then
+        assert_eq!(by_login, Some(tom));
+        assert_eq!(by_email, Some(ada));
+        assert_eq!(accented.as_deref(), Some("Łukasz.Nowak@acme.example"));
+        assert_eq!(ambiguous, None, "two logins that differ only in case match neither");
+    }
+
+    #[tokio::test]
     async fn should_verify_only_the_address_a_token_was_sent_to_and_spend_it() {
         // given
         let t = testing::org().await;
@@ -1377,16 +1455,25 @@ mod tests {
             })
         };
         // when
-        let wrong = change_password(&t.org, owner, ("nope", "New-Passw0rd!"), 4, now())
+        let wrong = change_password(&t.org, own_change(owner, "nope"), 4, now())
             .await
             .unwrap();
         let after_wrong = live().await.unwrap();
-        let right = change_password(&t.org, owner, ("Old-Passw0rd!", "New-Passw0rd!"), 4, now())
+        let right = change_password(&t.org, own_change(owner, "Old-Passw0rd!"), 4, now())
             .await
             .unwrap();
         // then
         assert!(!wrong && right);
         assert_eq!((after_wrong, live().await.unwrap()), (1, 0));
+    }
+
+    fn own_change(user_id: i64, current: &str) -> PasswordChange<'_> {
+        PasswordChange {
+            user_id,
+            current,
+            new: "New-Passw0rd!",
+            meta: RequestMeta::default(),
+        }
     }
 
     #[tokio::test]
@@ -1407,10 +1494,10 @@ mod tests {
             .await
             .unwrap();
         // when
-        let wrong = change_password(&t.org, owner, ("nope", "New-Passw0rd!"), 4, now())
+        let wrong = change_password(&t.org, own_change(owner, "nope"), 4, now())
             .await
             .unwrap();
-        let right = change_password(&t.org, owner, ("Old-Passw0rd!", "New-Passw0rd!"), 4, now())
+        let right = change_password(&t.org, own_change(owner, "Old-Passw0rd!"), 4, now())
             .await
             .unwrap();
         // then

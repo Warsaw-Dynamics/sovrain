@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ page.chrome.title("Signing in…") }}</title>
+</head>
+<body onload="document.forms[0].submit()">
+  <form method="post" action="{{ action }}">
+    {% for field in fields %}
+      <input type="hidden" name="{{ field.0 }}" value="{{ field.1 }}">
+    {% endfor %}
+    <noscript><button type="submit">Continue</button></noscript>
+  </form>
+</body>
+</html>

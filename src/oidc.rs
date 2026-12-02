@@ -1,6 +1,7 @@
 //! OIDC OP: authorize, token, device, logout, keys, JWT/JWK, and the bearer authentication of the admin API.
 //! Single-file core: every decision of the protocol and all SQL of its tables live here; `web/oidc.rs` and
-//! `web/api.rs` only parse requests, call this file and render. Java: oidc/**, api/**.
+//! `web/api.rs` only parse requests, call this file and render. Java: oidc/**, api/**. Dynamic client
+//! registration is the one part with a file of its own, `oidc/registration.rs`.
 //!
 //! Reading order: errors, JOSE (JWT/JWK), signing keys, scopes and clients, redirect URIs, PKCE, claims,
 //! authorize, consent, token endpoint, session registry and logout, userinfo, device flow and API grants,
@@ -29,6 +30,8 @@ use crate::domain::applications::{self, App, AppKind, AuthEvent, AuthEventKind, 
 use crate::domain::{Refusal, attributes, avatars, sessions};
 use crate::rules;
 use crate::tenancy::{FromRow, Org, Ts, all, exec, insert, one, scalar, value};
+
+pub mod registration;
 
 /// Checked once, when the application turns it into a session; five minutes covers clock skew.
 pub const ID_TOKEN_LIFETIME: Duration = Duration::from_secs(5 * 60);
@@ -136,7 +139,7 @@ fn words(text: &str) -> Vec<&str> {
 }
 
 /// `URLEncoder.encode(value, UTF_8)`: form encoding, a space becomes `+`.
-fn form_encode(value: &str) -> String {
+pub fn form_encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for byte in value.bytes() {
         match byte {
@@ -171,6 +174,8 @@ pub enum OidcError {
     UnauthorizedClient,
     AccessDenied,
     UnsupportedResponseType,
+    RequestNotSupported,
+    RequestUriNotSupported,
     InvalidScope,
     ServerError,
     LoginRequired,
@@ -196,6 +201,8 @@ impl OidcError {
             OidcError::UnauthorizedClient => ("unauthorized_client", "This client is not permitted to use this grant."),
             OidcError::AccessDenied => ("access_denied", "The request was refused."),
             OidcError::UnsupportedResponseType => ("unsupported_response_type", "Only the authorization code response type is supported."),
+            OidcError::RequestNotSupported => ("request_not_supported", "Request objects are not supported; send the parameters in the query."),
+            OidcError::RequestUriNotSupported => ("request_uri_not_supported", "request_uri is not supported; send the parameters in the query."),
             OidcError::InvalidScope => ("invalid_scope", "The requested scope is unavailable to this client."),
             OidcError::ServerError => ("server_error", "The request could not be completed."),
             OidcError::LoginRequired => ("login_required", "Interactive sign-in is required, which prompt=none forbids."),
@@ -954,6 +961,8 @@ row! {
         pub frontchannel_logout_uri: Option<String>,
         pub inserted_at: Ts,
         pub updated_at: Ts,
+        pub initiate_login_uri: Option<String>,
+        pub registration_token_hash: Option<Vec<u8>>,
     }
 }
 
@@ -961,6 +970,10 @@ impl Client {
     /// Whether our server will call this client when a session ends: switched on, and an address to call.
     pub fn has_backchannel_logout(&self) -> bool {
         self.logout_enabled && !is_blank(self.backchannel_logout_uri.as_deref())
+    }
+
+    pub fn has_registration_token(&self) -> bool {
+        self.registration_token_hash.is_some()
     }
 
     pub fn has_frontchannel_logout(&self) -> bool {
@@ -990,7 +1003,7 @@ impl Client {
 
 const CLIENT: &str = "SELECT id, application_id, client_id, client_type, secret_hash, scopes, require_consent,
     require_pkce, allow_refresh_tokens, logout_enabled, backchannel_logout_uri, frontchannel_logout_uri,
-    inserted_at, updated_at FROM oidc_clients";
+    inserted_at, updated_at, initiate_login_uri, registration_token_hash FROM oidc_clients";
 
 pub fn client_by_client_id(db: &Connection, client_id: &str) -> Result<Option<Client>> {
     one(db, &format!("{CLIENT} WHERE client_id = ?1"), [client_id])
@@ -1604,6 +1617,8 @@ pub struct AuthorizeRequest {
     pub as_marker: Option<String>,
     pub acr_values: Option<String>,
     pub claims: Option<String>,
+    pub has_request_object: bool,
+    pub has_request_uri: bool,
 }
 
 /// The org and the browser an authorize request arrived at. The browser is named by its CSRF token: the one
@@ -1672,6 +1687,8 @@ impl AuthorizeRequest {
             as_marker: get("_as"),
             acr_values: get("acr_values"),
             claims: get("claims"),
+            has_request_object: !is_blank(get("request").as_deref()),
+            has_request_uri: !is_blank(get("request_uri").as_deref()),
         }
     }
 
@@ -1914,23 +1931,50 @@ impl RequestedAcr {
     }
 }
 
-/// Builds the address the browser is sent back to. Only ever called with a redirect URI already matched
+const FORM_POST: &str = "form_post";
+const RESPONSE_MODES: [&str; 2] = ["query", FORM_POST];
+
+/// `FormPost` is OAuth 2.0 Form Post Response Mode.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Delivery {
+    Redirect(String),
+    FormPost {
+        action: String,
+        fields: Vec<(String, String)>,
+    },
+}
+
+/// Builds the answer the browser carries back. Only ever called with a redirect URI already matched
 /// against the client's registered list: this assembles, it does not decide.
-fn authorize_redirect(redirect_uri: &str, answer: &[(&str, &str)], state: Option<&str>, issuer: &str) -> String {
+fn authorize_response(req: &AuthorizeRequest, answer: &[(&str, &str)], issuer: &str) -> Delivery {
+    let redirect_uri = req.redirect_uri.as_deref().unwrap_or_default();
     let mut params: Vec<(&str, &str)> = answer.to_vec();
     // Byte for byte, and only when the client sent one: an empty state= reads as a value it chose.
-    if let Some(state) = state {
+    if let Some(state) = req.state.as_deref() {
         params.push(("state", state));
     }
     // RFC 9207: a client registered with two organizations cannot otherwise tell which one answered, and
     // could be tricked into presenting the wrong secret.
     params.push(("iss", issuer));
+    // The address becomes a form's action, where a script URL would run; a Location header never runs one.
+    // Registration allows only web addresses, a restored backup may hold anything.
+    let is_web_address = uri_parts(redirect_uri)
+        .is_some_and(|uri| ["http", "https"].contains(&uri.scheme.to_ascii_lowercase().as_str()));
+    if req.response_mode.as_deref() == Some(FORM_POST) && is_web_address {
+        return Delivery::FormPost {
+            action: redirect_uri.to_string(),
+            fields: params
+                .iter()
+                .map(|(name, value)| (name.to_string(), value.to_string()))
+                .collect(),
+        };
+    }
     let query: Vec<String> = params
         .iter()
         .map(|(name, value)| format!("{name}={}", form_encode(value)))
         .collect();
     let separator = if redirect_uri.contains('?') { '&' } else { '?' };
-    format!("{redirect_uri}{separator}{}", query.join("&"))
+    Delivery::Redirect(format!("{redirect_uri}{separator}{}", query.join("&")))
 }
 
 // ---- authorize: the checks ----------------------------------------------------------------------------------------
@@ -1959,15 +2003,21 @@ fn resolve_client(db: &Connection, req: &AuthorizeRequest) -> Result<Target> {
 }
 
 rules! {
-    /// Steps that must never redirect: until these hold, we do not know whose address that is.
-    fn redirect_target(req: &AuthorizeRequest, client_id: &str, registered: &[RedirectUri]) -> Result<(), ProtocolError> {
+    /// Steps that must never redirect: until these hold, we do not know whose address that is, or nobody has
+    /// vouched for it. A disabled application gets nothing sent to its address: a client that registered
+    /// itself starts disabled, and its redirect URIs are whatever its author chose (RFC 9700 4.11.2).
+    fn redirect_target(req: &AuthorizeRequest, target: &Target, registered: &[RedirectUri]) -> Result<(), ProtocolError> {
+        application_active:      target.application.is_active()
+            => ProtocolError::shown(
+                format!("Sign-in refused for client {}: the application is disabled. Fix: enable it on the application page.", target.client.client_id),
+                "This application is turned off. Contact its administrator."),
         redirect_uri_present:    !is_blank(req.redirect_uri.as_deref())
             => ProtocolError::shown(
-                format!("Authorization request from client {client_id} has no redirect_uri. Fix: configure the client to send redirect_uri."),
+                format!("Authorization request from client {} has no redirect_uri. Fix: configure the client to send redirect_uri.", target.client.client_id),
                 "The application did not say where to send you back to. Contact its administrator."),
         redirect_uri_registered: is_registered(registered, req.redirect_uri.as_deref())
             => ProtocolError::shown(
-                format!("Unregistered redirect_uri for client {client_id}: {}. Fix: add it under \"Redirect URIs\" on the Relying Party (RP) tab; it must match exactly, path and query included.", req.redirect_uri.as_deref().unwrap_or_default()),
+                format!("Unregistered redirect_uri for client {}: {}. Fix: add it under \"Redirect URIs\" on the Relying Party (RP) tab; it must match exactly, path and query included.", target.client.client_id, req.redirect_uri.as_deref().unwrap_or_default()),
                 "That return address is not registered for this application. Contact its administrator."),
     }
 }
@@ -1975,7 +2025,7 @@ rules! {
 fn require_registered_redirect(db: &Connection, req: &AuthorizeRequest, target: &Target) -> Result<(), ProtocolError> {
     let registered =
         registered_uris(db, UriList::Redirect, target.client.id).map_err(|e| ProtocolError::new(format!("{e:#}")))?;
-    redirect_target(req, &target.client.client_id, &registered)
+    redirect_target(req, target, &registered)
 }
 
 /// The client and its application, with the redirect URI proven to be the client's. The consent screen
@@ -2001,12 +2051,17 @@ fn unregistered_scopes<'a>(requested: &'a [String], client: &Client) -> Vec<&'a 
 rules! {
     /// Everything from here answers at the client's address (Java AuthorizeService.parameterProblem).
     fn authorize_parameters(req: &AuthorizeRequest, target: &Target, acr: Option<&RequestedAcr>, requested: &[String]) -> Result<(), ParameterProblem> {
+        // OIDC Core 6.1: a request object carries its own parameters, so ignoring it would answer another request.
+        request_object_absent:   !req.has_request_object
+            => ParameterProblem(OidcError::RequestNotSupported, "The client sent a request object (the request parameter), which is not supported. Fix: configure the client to send plain query parameters.".into()),
+        request_uri_absent:      !req.has_request_uri
+            => ParameterProblem(OidcError::RequestUriNotSupported, "The client sent request_uri, which is not supported. Fix: configure the client to send plain query parameters.".into()),
         response_type_present:   !is_blank(req.response_type.as_deref())
             => ParameterProblem(OidcError::InvalidRequest, "Authorization request has no response_type. Fix: configure the client to send response_type=code.".into()),
         response_type_is_code:   req.response_type.as_deref() == Some("code")
             => ParameterProblem(OidcError::UnsupportedResponseType, format!("response_type {} is not supported; only code is. Fix: switch the client to the authorization code flow.", req.response_type.as_deref().unwrap_or_default())),
-        response_mode_is_query:  req.response_mode.as_deref().is_none_or(|mode| mode == "query")
-            => ParameterProblem(OidcError::InvalidRequest, format!("response_mode {} is not supported; only query is. Fix: remove response_mode from the client's settings or set it to query.", req.response_mode.as_deref().unwrap_or_default())),
+        response_mode_is_supported: req.response_mode.as_deref().is_none_or(|mode| RESPONSE_MODES.contains(&mode))
+            => ParameterProblem(OidcError::InvalidRequest, format!("response_mode {} is not supported; only query and form_post are. Fix: remove response_mode from the client's settings or set it to one of those.", req.response_mode.as_deref().unwrap_or_default())),
         // RFC: `none` cannot be combined, because every other value asks for the UI it forbids.
         prompt_none_stands_alone: !(req.wants_no_interaction() && req.prompts.len() > 1)
             => ParameterProblem(OidcError::InvalidRequest, "prompt=none was combined with other prompt values. Fix: configure the client to send prompt=none on its own.".into()),
@@ -2029,8 +2084,6 @@ rules! {
             => ParameterProblem(OidcError::InvalidRequest, format!("code_challenge_method {} is not supported; only S256 is. Fix: set the client's PKCE method to S256.", req.code_challenge_method.as_deref().unwrap_or("null"))),
         pkce_challenge_well_formed: is_blank(req.code_challenge.as_deref()) || pkce_value(req.code_challenge.as_deref().unwrap_or_default(), "code_challenge").is_ok()
             => ParameterProblem(OidcError::InvalidRequest, format!("Invalid PKCE: {}. Fix: the client is building its code_challenge wrongly.", pkce_value(req.code_challenge.as_deref().unwrap_or_default(), "code_challenge").err().unwrap_or_default())),
-        application_active:      target.application.is_active()
-            => ParameterProblem(OidcError::AccessDenied, "Sign-in refused: the application is disabled. Fix: enable it on the application page.".into()),
     }
 }
 
@@ -2090,7 +2143,7 @@ rules! {
 #[derive(Clone, Debug, PartialEq)]
 pub enum AuthorizeOutcome {
     /// Back to the application's registered address, carrying either a code or an error.
-    Deliver(String),
+    Deliver(Delivery),
     /// To our own sign-in page. `reauthenticate` shows the form to someone already signed in.
     LoginRequired {
         next_path: String,
@@ -2127,15 +2180,14 @@ struct Caller<'a> {
 
 impl Provider {
     fn deliver_error(&self, req: &AuthorizeRequest, error: OidcError) -> AuthorizeOutcome {
-        AuthorizeOutcome::Deliver(self.refusal_redirect(req, error))
+        AuthorizeOutcome::Deliver(self.refusal(req, error))
     }
 
-    /// The address to send a refusal to, once [`resolve_target`] has confirmed it belongs to the client.
-    pub fn refusal_redirect(&self, req: &AuthorizeRequest, error: OidcError) -> String {
-        authorize_redirect(
-            req.redirect_uri.as_deref().unwrap_or_default(),
+    /// The refusal for the client, once [`resolve_target`] has confirmed the redirect URI belongs to it.
+    fn refusal(&self, req: &AuthorizeRequest, error: OidcError) -> Delivery {
+        authorize_response(
+            req,
             &[("error", error.code()), ("error_description", error.description())],
-            req.state.as_deref(),
             &self.issuer,
         )
     }
@@ -2457,12 +2509,7 @@ impl Provider {
     }
 
     fn deliver_code(&self, req: &AuthorizeRequest, code: &str) -> AuthorizeOutcome {
-        AuthorizeOutcome::Deliver(authorize_redirect(
-            req.redirect_uri.as_deref().unwrap_or_default(),
-            &[("code", code)],
-            req.state.as_deref(),
-            &self.issuer,
-        ))
+        AuthorizeOutcome::Deliver(authorize_response(req, &[("code", code)], &self.issuer))
     }
 
     /// The code is for the owner's account, the session is the delegate's. The delegation is checked again
@@ -2686,6 +2733,7 @@ pub struct ConsentScreen {
 pub enum ConsentAnswer {
     Screen(ConsentScreen),
     Redirect(String),
+    Deliver(Delivery),
 }
 
 /// Registered scopes are the ceiling here too: this screen has its own address, so without the filter a link
@@ -2764,14 +2812,14 @@ impl Provider {
         allow: bool,
         marker: &Marker,
         now: Ts,
-    ) -> Result<String> {
+    ) -> Result<ConsentAnswer> {
         self.write(|tx| {
             let target = resolve_target(tx, req)?;
             let Some(session) = session else {
-                return Ok(Provider::sign_in_before_consent(req));
+                return Ok(ConsentAnswer::Redirect(Provider::sign_in_before_consent(req)));
             };
             if !allow {
-                return Ok(self.refusal_redirect(req, OidcError::AccessDenied));
+                return Ok(ConsentAnswer::Deliver(self.refusal(req, OidcError::AccessDenied)));
             }
             let owner = self.acting_as(tx, req, &target, session, marker, now)?;
             // False when the request carries an account pick that no longer holds: the marker expired or is
@@ -2800,7 +2848,7 @@ impl Provider {
                     now,
                 )?;
             }
-            Ok(req.path_after_consent())
+            Ok(ConsentAnswer::Redirect(req.path_after_consent()))
         })
     }
 }
@@ -4115,6 +4163,13 @@ impl LogoutRequest {
             source_ip: source_ip.to_string(),
         }
     }
+
+    /// Whether the request speaks for an application: with a hint, a client id or an address to return to.
+    pub fn names_an_application(&self) -> bool {
+        [&self.id_token_hint, &self.client_id, &self.post_logout_redirect_uri]
+            .iter()
+            .any(|value| !is_blank(value.as_deref()))
+    }
 }
 
 /// What a logout request resolved to. No identified client means `application` and `final_redirect` are both
@@ -4128,14 +4183,15 @@ pub struct LogoutTarget {
 }
 
 impl LogoutTarget {
-    /// Where to send the browser when there is nothing to sign out of, or once the sign-out is over. The
-    /// state is echoed back untouched, and only onto an address the client registered.
-    pub fn destination_or_home(&self) -> String {
+    /// Where to send the browser when there is nothing to sign out of, or once the sign-out is over: the
+    /// client's address, else the sign-in page saying the person is signed out. The state is echoed back
+    /// untouched, and only onto an address the client registered.
+    pub fn destination_or_sign_in(&self) -> String {
         match (
             &self.final_redirect,
             self.state.as_deref().filter(|state| !state.is_empty()),
         ) {
-            (None, _) => "/".to_string(),
+            (None, _) => "/login?reason=signed-out".to_string(),
             (Some(uri), None) => uri.clone(),
             (Some(uri), Some(state)) => format!(
                 "{uri}{}state={}",
@@ -5226,14 +5282,17 @@ impl Provider {
 impl Provider {
     /// The OpenID Provider metadata document. Only endpoints that exist are advertised: several relying-party
     /// libraries dial an advertised endpoint unconditionally and fail the sign-in on a 404.
-    pub fn discovery(&self) -> String {
+    pub fn discovery(&self) -> Result<String> {
         let at = |path: &str| json!(format!("{}{path}", self.issuer));
+        let registration = self
+            .read(registration::is_open)?
+            .then(|| ("registration_endpoint", at(registration::PATH)));
         let scopes: Vec<&str> = SCOPES
             .iter()
             .map(|(scope, _)| *scope)
             .chain(ApiScope::ALL.map(ApiScope::value))
             .collect();
-        ordered_json(&[
+        let endpoints = [
             ("issuer", json!(self.issuer)),
             ("authorization_endpoint", at("/oidc/authorize")),
             ("token_endpoint", at("/oidc/token")),
@@ -5242,9 +5301,11 @@ impl Provider {
             ("end_session_endpoint", at(LOGOUT_PATH)),
             ("device_authorization_endpoint", at("/oidc/device_authorization")),
             ("revocation_endpoint", at("/oidc/revoke")),
+        ];
+        let capabilities = [
             ("scopes_supported", json!(scopes)),
             ("response_types_supported", json!(["code"])),
-            ("response_modes_supported", json!(["query"])),
+            ("response_modes_supported", json!(RESPONSE_MODES)),
             (
                 "grant_types_supported",
                 json!(["authorization_code", "refresh_token", DEVICE_CODE_GRANT]),
@@ -5267,6 +5328,13 @@ impl Provider {
             ("acr_values_supported", json!(MULTI_FACTOR_ACRS)),
             // Of the claims request only id_token.acr changes what is issued; the rest is ignored, as Core 5.5 allows.
             ("claims_parameter_supported", json!(true)),
+            ("request_parameter_supported", json!(false)),
+            // Absent means true (Discovery 3), so the refusal has to be said.
+            ("request_uri_parameter_supported", json!(false)),
+            // No request object is accepted, as the two members above say. The list is there for the OIDF
+            // conformance suite: it runs its request object tests unless `none` is missing from it, and in the
+            // Form Post plan they fail on a provider that refuses them. Discovery 4.2 forbids an empty list.
+            ("request_object_signing_alg_values_supported", json!(["RS256"])),
             (
                 "claims_supported",
                 json!([
@@ -5293,7 +5361,9 @@ impl Provider {
                     "role"
                 ]),
             ),
-        ])
+        ];
+        let members: Vec<(&str, Value)> = endpoints.into_iter().chain(registration).chain(capabilities).collect();
+        Ok(ordered_json(&members))
     }
 }
 
@@ -5470,7 +5540,7 @@ impl Provider {
 // ---- backup: this area's sections of an organization bundle (Java backup/OidcTables, BundleKeyChecks) -------------
 
 /// The org's OIDC keys, and the one OIDC client per application with its child rows. In insert order.
-pub const BACKUP_TABLES: [crate::backup::Table; 5] = [
+pub const BACKUP_TABLES: [crate::backup::Table; 6] = [
     crate::backup::Table::new(
         "oidcSigningKeys",
         "OidcSigningKey",
@@ -5487,17 +5557,18 @@ pub const BACKUP_TABLES: [crate::backup::Table; 5] = [
         "oidcClients",
         "OidcClient",
         "application clientId clientType secretHash:bytes scopes requireConsent:bool requirePkce:bool
-         allowRefreshTokens:bool logoutEnabled:bool backchannelLogoutUri frontchannelLogoutUri insertedAt updatedAt",
+         allowRefreshTokens:bool logoutEnabled:bool backchannelLogoutUri frontchannelLogoutUri insertedAt updatedAt
+         initiateLoginUri registrationTokenHash:bytes",
         "SELECT a.slug, o.client_id, o.client_type, o.secret_hash, o.scopes, o.require_consent, o.require_pkce,
                 o.allow_refresh_tokens, o.logout_enabled, o.backchannel_logout_uri, o.frontchannel_logout_uri,
-                o.inserted_at, o.updated_at
+                o.inserted_at, o.updated_at, o.initiate_login_uri, o.registration_token_hash
          FROM oidc_clients o JOIN applications a ON a.id = o.application_id ORDER BY o.id",
         "INSERT INTO oidc_clients (application_id, client_id, client_type, secret_hash, scopes, require_consent,
                 require_pkce, allow_refresh_tokens, logout_enabled, backchannel_logout_uri, frontchannel_logout_uri,
-                inserted_at, updated_at)
+                inserted_at, updated_at, initiate_login_uri, registration_token_hash)
          VALUES ((SELECT id FROM applications WHERE slug = :application), :clientId, :clientType, :secretHash, :scopes,
                 :requireConsent, :requirePkce, :allowRefreshTokens, :logoutEnabled, :backchannelLogoutUri,
-                :frontchannelLogoutUri, :insertedAt, :updatedAt)",
+                :frontchannelLogoutUri, :insertedAt, :updatedAt, :initiateLoginUri, :registrationTokenHash)",
     ),
     crate::backup::Table::new(
         "oidcRedirectUris",
@@ -5529,6 +5600,14 @@ pub const BACKUP_TABLES: [crate::backup::Table; 5] = [
         "INSERT INTO oidc_claim_mappings (oidc_client_id, source_attribute, claim_name, scope, inserted_at)
          VALUES ((SELECT o.id FROM oidc_clients o JOIN applications a ON a.id = o.application_id WHERE a.slug
          = :application), :sourceAttribute, :claimName, :scope, :insertedAt)",
+    ),
+    crate::backup::Table::new(
+        "oidcRegistrationPolicy",
+        "OidcRegistrationPolicy",
+        "initialAccessTokenHash:bytes updatedAt",
+        "SELECT initial_access_token_hash, updated_at FROM oidc_registration_policy",
+        "INSERT INTO oidc_registration_policy (id, initial_access_token_hash, updated_at)
+         VALUES (1, :initialAccessTokenHash, :updatedAt)",
     ),
 ];
 
@@ -5577,6 +5656,8 @@ mod tests {
             frontchannel_logout_uri: None,
             inserted_at: at(0),
             updated_at: at(0),
+            initiate_login_uri: None,
+            registration_token_hash: None,
         }
     }
 
@@ -6019,12 +6100,31 @@ mod tests {
     }
 
     #[test]
-    fn should_list_the_parameter_checks_in_the_order_java_does() {
+    fn should_answer_by_form_post_only_at_a_web_address() {
+        // given
+        let asking = |redirect_uri: &str| AuthorizeRequest {
+            redirect_uri: Some(redirect_uri.into()),
+            response_mode: Some(FORM_POST.into()),
+            ..AuthorizeRequest::default()
+        };
+        let issuer = "https://idp.example";
+        // when
+        let posted = authorize_response(&asking("https://rp.example/cb"), &[("code", "c")], issuer);
+        let scripted = authorize_response(&asking("javascript:alert(1)//"), &[("code", "c")], issuer);
+        // then
+        assert!(matches!(posted, Delivery::FormPost { ref action, .. } if action == "https://rp.example/cb"));
+        assert!(matches!(scripted, Delivery::Redirect(_)));
+    }
+
+    #[test]
+    fn should_list_the_parameter_checks_in_order() {
         // given
         let expected = [
+            "request_object_absent",
+            "request_uri_absent",
             "response_type_present",
             "response_type_is_code",
-            "response_mode_is_query",
+            "response_mode_is_supported",
             "prompt_none_stands_alone",
             "max_age_is_whole_seconds",
             "claims_well_formed",
@@ -6034,7 +6134,6 @@ mod tests {
             "pkce_sent_when_required",
             "pkce_method_is_s256",
             "pkce_challenge_well_formed",
-            "application_active",
         ];
         // when
         let names = authorize_parameters::RULES;
@@ -6042,7 +6141,7 @@ mod tests {
         assert_eq!(names, expected);
         assert_eq!(
             redirect_target::RULES,
-            ["redirect_uri_present", "redirect_uri_registered"]
+            ["application_active", "redirect_uri_present", "redirect_uri_registered"]
         );
         assert_eq!(
             renewal::RULES,

@@ -708,7 +708,11 @@ struct Ask {
     requested: Requested,
 }
 
+/// Not found on a self-hosted server: the operator's proxy holds its certificates, so it could never issue one.
 fn domains<'a>(app: &'a AppState, org: &'a OrgCtx) -> Result<CustomDomains<'a>, Error> {
+    if app.cfg.selfhost {
+        return Err(Error::not_found());
+    }
     let (tls, dns) = tls::domain_services(app.tls.as_ref())?;
     Ok(CustomDomains {
         tenancy: &app.tenancy,

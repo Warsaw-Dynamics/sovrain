@@ -2306,6 +2306,7 @@ pub struct SharedWithMeRow {
     pub application_slug: String,
     pub application_kind: AppKind,
     pub launcher_url: Option<String>,
+    pub initiate_login_uri: Option<String>,
     pub allow_idp_initiated: bool,
     pub starts_at: Ts,
     pub ends_at: Ts,
@@ -2451,7 +2452,8 @@ pub fn count_shared_with_me(db: &Connection, search: &Search) -> Result<i64> {
 pub fn shared_with_me(db: &Connection, search: &Search, slice: Slice) -> Result<Vec<SharedWithMeRow>> {
     let sql = format!(
         "SELECT d.id, COALESCE(p.full_name, u.login), a.name, a.slug, a.type, a.launcher_url,
-                COALESCE(c.allow_idp_initiated, 0), d.starts_at, d.ends_at, d.reason
+                COALESCE(c.allow_idp_initiated, 0), d.starts_at, d.ends_at, d.reason,
+                (SELECT oc.initiate_login_uri FROM oidc_clients oc WHERE oc.application_id = a.id AND a.type = 'OIDC')
          {WITH_ME_FROM} ORDER BY d.starts_at, d.id LIMIT ?5 OFFSET ?6"
     );
     let rows = all::<(
@@ -2464,6 +2466,7 @@ pub fn shared_with_me(db: &Connection, search: &Search, slice: Slice) -> Result<
         bool,
         Ts,
         Ts,
+        Option<String>,
         Option<String>,
     )>(
         db,
@@ -2486,6 +2489,7 @@ pub fn shared_with_me(db: &Connection, search: &Search, slice: Slice) -> Result<
             application_slug: row.3,
             application_kind: row.4,
             launcher_url: row.5,
+            initiate_login_uri: row.10,
             allow_idp_initiated: row.6,
             starts_at: row.7,
             ends_at: row.8,

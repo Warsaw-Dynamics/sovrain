@@ -104,7 +104,7 @@
   <div>
     {# table-layout: fixed, driven by the <th> widths below, so the 3 s refresh cannot resize
          columns as relative times and error lines change length. #}
-    {% let head %}<th style="width: 17%">When</th><th style="width: 13%">Operation</th><th>Subject</th><th style="width: 26%">Result</th><th class="row-actions" style="width: 16%">&nbsp;</th>{% endlet %}
+    {% let head %}<th style="width: 17%">When</th><th style="width: 13%">Operation</th><th>Subject</th><th style="width: 26%">Result</th><th class="row-actions">&nbsp;</th>{% endlet %}
     {% let body %}
           {% for row in view.rows.iter() %}
             {% if let Some(job) = row.job %}

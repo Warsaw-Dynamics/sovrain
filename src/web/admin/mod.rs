@@ -12,6 +12,7 @@ mod applications;
 mod applications_oidc;
 mod applications_saml;
 mod oidc_keys;
+mod oidc_registration;
 pub mod scim;
 pub mod scim_views;
 mod service_mek;
@@ -50,6 +51,7 @@ pub fn routes() -> Router<AppState> {
         .merge(applications::routes())
         .merge(applications_saml::routes())
         .merge(oidc_keys::routes())
+        .merge(oidc_registration::routes())
         .merge(service_mek::routes())
         .merge(users::routes())
         .merge(user_photo::routes())

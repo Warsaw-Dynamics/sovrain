@@ -7,14 +7,16 @@ use askama::Template;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::Response;
+use rusqlite::Transaction;
 use serde::Deserialize;
 
-use super::super::page::{Page, filters, is_blank};
 use super::super::admin::users::Params;
 use super::super::avatars::save_upload;
+use super::super::page::{Email, EmailStatus, Page, filters, is_blank};
 use super::super::{AppState, Error, Form, Htmx, OrgCtx, SignedIn, render};
 use super::{TIME_MEDIUM, with_nav, with_status, zoned};
 use crate::domain::{accounts, avatars, sessions};
+use crate::mail::{self, MailResult, MailType};
 use crate::tenancy::Ts;
 
 // ---- preferences: zones, locales and the preview ----------------------------------------------------------------
@@ -193,6 +195,7 @@ pub(super) async fn change_password(
     org: OrgCtx,
     SignedIn(session): SignedIn,
     htmx: Htmx,
+    meta: accounts::RequestMeta,
     page: Page,
     Form(form): Form<PasswordForm>,
 ) -> Result<Response, Error> {
@@ -208,13 +211,39 @@ pub(super) async fn change_password(
     if let Err(problem) = accounts::new_password(&new, &confirmation) {
         return refused(view, problem);
     }
-    let passwords = (current.as_str(), new.as_str());
-    if !accounts::change_password(&org, session.user.id, passwords, app.cfg.bcrypt_cost, app.now()).await? {
+    let change = accounts::PasswordChange {
+        user_id: session.user.id,
+        current: &current,
+        new: &new,
+        meta,
+    };
+    if !accounts::change_password(&org, change, app.cfg.bcrypt_cost, app.now()).await? {
         return refused(view, "Current password did not match.");
     }
     sessions::terminate_others(&org, session.user.id, session.session_token_id).await?;
+    notify_password_changed(&app, &org, &session.user).await?;
     render(&view.noticed("Password updated. Any other sessions were signed out."))
 }
+
+/// The owner hears of the change as after a reset, when the recovery policy says so. The password is saved,
+/// so a mail that cannot go is only logged.
+async fn notify_password_changed(app: &AppState, org: &OrgCtx, user: &accounts::User) -> Result<()> {
+    let policy = org.read(crate::recovery::load_policy).await?;
+    let wanted = policy.notify_user && user.has_verified_email();
+    if wanted && let Err(error) = crate::recovery::send_password_changed_in_profile(app, org, user).await {
+        tracing::warn!(
+            "Password changed in profile, notice in org {} not sent: {error:#}",
+            org.slug()
+        );
+    }
+    Ok(())
+}
+
+/// Said instead of "sent" when the throttle holds a verification mail.
+const TOO_MANY_EMAILS: &str = "Too many emails to this address in the last hour. Try again later.";
+const SAVED_BUT_NOT_SENT: &str =
+    "Email saved, but the verification email could not be sent. Select Resend verification email to try again.";
+const NOT_SENT: &str = "The verification email could not be sent. Try again later.";
 
 #[derive(Deserialize, Default)]
 pub(super) struct EmailForm {
@@ -229,22 +258,44 @@ pub(super) async fn change_email(
     page: Page,
     Form(form): Form<EmailForm>,
 ) -> Result<Response, Error> {
-    let view = own_page(&app, with_nav(&org, page, htmx).await?, &session);
+    let mut page = with_nav(&org, page, htmx).await?;
     let email = form.email.unwrap_or_default().trim().to_string();
-    if is_blank(&email) {
-        return refused(view, "Enter an email address.");
-    }
-    if let Some(problem) = accounts::email_validation_error(&email) {
-        return refused(view, problem);
+    if let Some(problem) = email_problem(&email) {
+        return refused(own_page(&app, page, &session), problem);
     }
     // Every reset link is mailed to this address, so a session alone must not be able to move it.
     app.require_fresh(&session, "/profile")?;
-    let (id, now) = (session.user.id, app.now());
+    let (id, now, address) = (session.user.id, app.now(), email.clone());
+    // Checked before the write: a held mail would leave the account on an address it cannot verify for an hour.
+    if !org
+        .read(move |db| mail::would_deliver(db, MailType::ProfileEmailVerify, &address, now))
+        .await?
+    {
+        return refused(own_page(&app, page, &session), TOO_MANY_EMAILS);
+    }
     let verification = org
         .write(move |tx| accounts::add_or_replace_email(tx, id, &email, now))
         .await?;
-    send_verification(&app, &org, &verification).await?;
-    render(&view.noticed("Verification email sent — verify it to activate this address."))
+    let sent = send_verification(&app, &org, &verification).await?;
+    if let Some(user) = page.current_user.as_mut() {
+        user.email = EmailStatus::Unverified(Email {
+            canonical: verification.email.to_lowercase(),
+            original: verification.email.clone(),
+        });
+    }
+    let view = own_page(&app, page, &session);
+    match sent {
+        MailResult::Sent => render(&view.noticed("Verification email sent — verify it to activate this address.")),
+        MailResult::Suppressed(_) => refused(view, TOO_MANY_EMAILS),
+        MailResult::Failed(_) => refused(view, SAVED_BUT_NOT_SENT),
+    }
+}
+
+fn email_problem(email: &str) -> Option<&'static str> {
+    if is_blank(email) {
+        return Some("Enter an email address.");
+    }
+    accounts::email_validation_error(email)
 }
 
 pub(super) async fn resend_email(
@@ -256,17 +307,40 @@ pub(super) async fn resend_email(
 ) -> Result<Response, Error> {
     let view = own_page(&app, with_nav(&org, page, htmx).await?, &session);
     let (id, now) = (session.user.id, app.now());
-    if let Some(verification) = org.write(move |tx| accounts::resend_verification(tx, id, now)).await? {
-        send_verification(&app, &org, &verification).await?;
+    let verification = match org.write(move |tx| resend_unless_held(tx, id, now)).await? {
+        Resend::NothingPending => return render(&view.noticed("Verification email re-sent.")),
+        Resend::Held => return refused(view, TOO_MANY_EMAILS),
+        Resend::Issued(verification) => verification,
+    };
+    match send_verification(&app, &org, &verification).await? {
+        MailResult::Sent => render(&view.noticed("Verification email re-sent.")),
+        MailResult::Suppressed(_) => refused(view, TOO_MANY_EMAILS),
+        MailResult::Failed(_) => refused(view, NOT_SENT),
     }
-    render(&view.noticed("Verification email re-sent."))
 }
 
-async fn send_verification(app: &AppState, org: &OrgCtx, verification: &accounts::Verification) -> Result<()> {
+enum Resend {
+    NothingPending,
+    Held,
+    Issued(accounts::Verification),
+}
+
+/// New verification tokens only for a mail the throttle lets through: a held one would leave live tokens nobody got.
+fn resend_unless_held(tx: &Transaction<'_>, user_id: i64, now: Ts) -> Result<Resend> {
+    let Some(address) = accounts::pending_email(tx, user_id)? else {
+        return Ok(Resend::NothingPending);
+    };
+    if !mail::would_deliver(tx, MailType::ProfileEmailVerify, &address, now)? {
+        return Ok(Resend::Held);
+    }
+    Ok(accounts::resend_verification(tx, user_id, now)?.map_or(Resend::NothingPending, Resend::Issued))
+}
+
+async fn send_verification(app: &AppState, org: &OrgCtx, verification: &accounts::Verification) -> Result<MailResult> {
     crate::web::journeys::send_verification_mail(
         app,
         org,
-        &verification.email,
+        (MailType::ProfileEmailVerify, &verification.email),
         (&verification.link_token, &verification.code),
     )
     .await

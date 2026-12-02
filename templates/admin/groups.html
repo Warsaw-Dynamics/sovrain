@@ -3,7 +3,7 @@
 {% import "admin/groups-region.html" as groups_region %}
 {% call layout::layout(title = "Groups", current_user = page.current_user.as_ref(), csrf_token = page.csrf_token, org_name = page.org_name.as_deref()) %}
   <div class="admin">
-    {{ admin_nav::admin_nav(active = "groups", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner) }}
+    {{ admin_nav::admin_nav(active = "groups", apps = Some(page.nav.apps), user_count = page.nav.user_count, group_count = page.nav.group_count, attribute_count = page.nav.attribute_count, delegation_count = page.nav.delegation_count, license = page.chrome.license_nav, organization = page.nav.owner, custom_domain = !page.chrome.selfhost) }}
     <main class="admin-main">
       <div class="panel-head">
         <div>

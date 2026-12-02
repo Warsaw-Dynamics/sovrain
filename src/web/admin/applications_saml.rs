@@ -178,7 +178,7 @@ impl SamlView {
                 .collect(),
             mappings: saml::attribute_mappings(db, config.id)?,
             group_access: apps::group_access_of(db, app.id)?,
-            assignable_groups: groups::find_all(db)?,
+            assignable_groups: apps::groups_without_access(db, app.id)?,
             source_attributes: source_attributes(db)?,
             events: recent_activity(db, app.id)?,
             app: app.clone(),

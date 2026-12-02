@@ -4,10 +4,16 @@
     <header class="login-header">
       <div>
         <h1 class="login-title">Your account has been deleted</h1>
-        <p class="login-subtitle">
-          Thanks for using us. If you change your mind, you're welcome to sign up again
-          with the same email.
-        </p>
+        {% if let Some(organization) = left %}
+          <p class="login-subtitle">
+            You are no longer a member of {{ organization }}. To join it again, ask one of its administrators
+            for a new invitation.
+          </p>
+        {% else %}
+          <p class="login-subtitle">
+            Your organization was deleted with it. You're welcome to create a new organization at any time.
+          </p>
+        {% endif %}
       </div>
     </header>
 

@@ -1,0 +1,79 @@
+{% macro client_registration_region(card) %}
+
+<section id="client-registration-region" class="card form-card">
+  <div class="card-header">
+    <h2 class="card-title">Dynamic client registration</h2>
+    {% if card.open %}
+      <span class="badge text-bg-success">on</span>
+    {% else %}
+      <span class="badge">off</span>
+    {% endif %}
+  </div>
+  <div class="card-body form">
+    <p class="small text-muted m-0">
+      Lets an application register itself as an OpenID Connect client with a registration token, instead of an
+      administrator adding it here. A registered application appears in this list disabled: nothing is sent to its
+      addresses and nobody can sign in to it until you enable it and give a group access.
+    </p>
+
+    {% if card.open %}
+      <div class="field">
+        <span class="form-label">Registration endpoint</span>
+        <div class="credential">
+          <span class="credential-value">{{ card.endpoint }}</span>
+          <span class="credential-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ card.endpoint }}">Copy</button>
+          </span>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="field">
+      <span class="form-label">Registration token</span>
+      {% if let Some(new_token) = card.new_token %}
+        <div class="credential">
+          <span class="credential-value">{{ new_token }}</span>
+          <span class="credential-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-copy-url="{{ new_token }}">Copy</button>
+          </span>
+        </div>
+        <div class="alert alert-warning">
+          Copy it now. We keep only a hash, so leaving this page loses it for good. If that happens, generate a
+          new one.
+        </div>
+      {% else if card.open %}
+        <div class="credential">
+          <span class="credential-value credential-value-masked">••••••••••••••••••••••••</span>
+          <span class="credential-actions">
+            <button class="btn btn-ghost btn-sm" type="button"
+                    hx-post="/admin/client-registration/token" hx-target="#client-registration-region"
+                    hx-swap="outerHTML"
+                    hx-confirm="Generate a new registration token? The current one stops working.">Rotate</button>
+          </span>
+        </div>
+        <span class="form-text">Set. Only a hash is stored, so it cannot be shown again.</span>
+      {% else %}
+        <div class="credential">
+          <span class="credential-value credential-value-masked">not generated yet</span>
+          <span class="credential-actions">
+            <button class="btn btn-ghost btn-sm" type="button"
+                    hx-post="/admin/client-registration/token" hx-target="#client-registration-region"
+                    hx-swap="outerHTML">Turn on and generate</button>
+          </span>
+        </div>
+        <span class="form-text">Shown once, at the moment you generate it.</span>
+      {% endif %}
+    </div>
+
+    {% if card.open %}
+      <div>
+        <button class="btn btn-ghost btn-sm" type="button"
+                hx-post="/admin/client-registration/close" hx-target="#client-registration-region"
+                hx-swap="outerHTML"
+                hx-confirm="Turn dynamic client registration off? Applications registered so far stay.">Turn off</button>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endmacro %}
+{{ client_registration_region(card = card) }}

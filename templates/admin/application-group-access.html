@@ -48,7 +48,8 @@
       form_id = "add-group-form",
       post = base ~ "/groups",
       target = "#group-access-region",
-      fields = fields) }}
+      fields = fields,
+      disabled = assignable_groups.is_empty()) }}
 </div>
 {% endmacro %}
 {{ application_group_access(application_id = application_id, rows = rows, assignable_groups = assignable_groups) }}

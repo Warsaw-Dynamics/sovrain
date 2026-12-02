@@ -7,6 +7,7 @@ mod account;
 mod applications;
 mod delete;
 mod mail_log;
+mod newsletter;
 mod sessions;
 
 use anyhow::Result;
@@ -39,6 +40,8 @@ pub fn routes() -> Router<AppState> {
             post(applications::disconnect),
         )
         .route("/profile/mail-log", get(mail_log::mail_log))
+        .route("/profile/newsletter", get(newsletter::show).post(newsletter::save))
+        .route("/profile/newsletter/unsubscribe", post(newsletter::unsubscribe))
         .route("/profile/delete", get(delete::delete_form).post(delete::delete_account))
 }
 

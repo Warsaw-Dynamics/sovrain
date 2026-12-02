@@ -51,8 +51,13 @@
           <div class="field">
             <div class="field-head">
               <label class="form-label" for="slug">Organization URL</label>
-              {{ help_tip::help_tip(id = "tip-slug", label = "About organization URL",
-                  text = "Your people sign in here. Lowercase letters, digits and hyphens, at least 2 characters. It cannot be changed later; you can add your own domain.") }}
+              {% if page.chrome.selfhost %}
+                {{ help_tip::help_tip(id = "tip-slug", label = "About organization URL",
+                    text = "Your people sign in here. Lowercase letters, digits and hyphens, at least 2 characters. It cannot be changed later.") }}
+              {% else %}
+                {{ help_tip::help_tip(id = "tip-slug", label = "About organization URL",
+                    text = "Your people sign in here. Lowercase letters, digits and hyphens, at least 2 characters. It cannot be changed later; you can add your own domain.") }}
+              {% endif %}
               {{ slug_status::slug_status(check = self.no_slug_check()) }}
             </div>
             <div class="input-affix{% if errors.slug.is_some() %} is-invalid{% endif %}" id="slug-box">
@@ -66,21 +71,24 @@
             {% endif %}
           </div>
 
-          <div class="field">
-            <div class="field-head">
-              <label class="form-label" for="region">Data region</label>
-              {{ help_tip::help_tip(id = "tip-region", label = "About data region",
-                  text = "Where your organization's data is stored. It cannot be moved later.") }}
+          {# One region needs no choice: the form leaves it blank and the organization stays on this node. #}
+          {% if regions.len() > 1 %}
+            <div class="field">
+              <div class="field-head">
+                <label class="form-label" for="region">Data region</label>
+                {{ help_tip::help_tip(id = "tip-region", label = "About data region",
+                    text = "Where your organization's data is stored. It cannot be moved later.") }}
+              </div>
+              <select class="form-select{% if errors.region.is_some() %} is-invalid{% endif %}" id="region" name="region">
+                {% for region in regions %}
+                  <option value="{{ region }}"{% if self.is_selected(region) %} selected{% endif %}>{{ region }}</option>
+                {% endfor %}
+              </select>
+              {% if let Some(region_error) = errors.region %}
+                <span class="invalid-feedback d-block">{{ region_error }}</span>
+              {% endif %}
             </div>
-            <select class="form-select{% if errors.region.is_some() %} is-invalid{% endif %}" id="region" name="region">
-              {% for region in regions %}
-                <option value="{{ region }}"{% if self.is_selected(region) %} selected{% endif %}>{{ region }}</option>
-              {% endfor %}
-            </select>
-            {% if let Some(region_error) = errors.region %}
-              <span class="invalid-feedback d-block">{{ region_error }}</span>
-            {% endif %}
-          </div>
+          {% endif %}
 
           <div class="field">
             <div class="field-head">
@@ -146,7 +154,7 @@
           <span class="invalid-feedback d-block" id="terms-error">{{ terms_error }}</span>
         {% endif %}
 
-        <button class="btn btn-primary w-100" type="submit">Create organization and start free trial</button>
+        <button class="btn btn-primary w-100" type="submit">Create organization{% if page.chrome.license_nav %} and start free trial{% endif %}</button>
       </form>
       <noscript>
         <div class="alert alert-danger">Creating an organization needs JavaScript. Enable it and reload the page.</div>

@@ -3192,12 +3192,21 @@ fn response_envelope(e: &Envelope, status_codes: (&str, Option<&str>)) -> Elemen
         .with_child(status(status_codes.0, status_codes.1))
 }
 
-/// One `saml:Attribute` with a `saml:AttributeValue` per value. Names are bare words ("email", "role"),
-/// which is what the "basic" NameFormat describes.
+const ATTRNAME_FORMAT_BASIC: &str = "urn:oasis:names:tc:SAML:2.0:attrname-format:basic";
+const ATTRNAME_FORMAT_URI: &str = "urn:oasis:names:tc:SAML:2.0:attrname-format:uri";
+
+/// One `saml:Attribute` with a `saml:AttributeValue` per value. A bare word ("email", "role") goes as "basic";
+/// a name with a colon (`http://schemas.xmlsoap.org/...`, `urn:oid:...`) is a URI reference and goes as "uri"
+/// (SAML Core 8.2.2), which strict service providers expect for such names.
 fn attribute(name: &str, values: &[String]) -> Element {
+    let format = if name.contains(':') {
+        ATTRNAME_FORMAT_URI
+    } else {
+        ATTRNAME_FORMAT_BASIC
+    };
     let mut attribute = saml("Attribute")
         .with_attr("Name", name)
-        .with_attr("NameFormat", "urn:oasis:names:tc:SAML:2.0:attrname-format:basic");
+        .with_attr("NameFormat", format);
     for value in values {
         let mut attribute_value = saml("AttributeValue").with_text(value);
         attribute_value.decls = vec![("xs".into(), XS_NS.into()), ("xsi".into(), XSI_NS.into())];
@@ -7824,6 +7833,21 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn should_name_a_uri_attribute_in_the_uri_format_and_a_word_in_the_basic_one() {
+        // given
+        let values = ["ada@acme.test".to_string()];
+        // when
+        let uri = attribute(
+            "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress",
+            &values,
+        );
+        let word = attribute("email", &values);
+        // then
+        assert_eq!(uri.attr("NameFormat"), Some(ATTRNAME_FORMAT_URI));
+        assert_eq!(word.attr("NameFormat"), Some(ATTRNAME_FORMAT_BASIC));
     }
 
     #[test]

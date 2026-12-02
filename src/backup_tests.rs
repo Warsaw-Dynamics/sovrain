@@ -89,7 +89,7 @@ fn should_write_the_layout_java_writes_with_nulls_instead_of_omissions() {
     let json = seeded();
     // then
     assert!(
-        json.starts_with("{\n  \"format\" : \"idp-org-export\",\n  \"version\" : 11,\n  \"exportedBy\" : \"idp dev\",")
+        json.starts_with("{\n  \"format\" : \"idp-org-export\",\n  \"version\" : 12,\n  \"exportedBy\" : \"idp dev\",")
     );
     assert!(json.contains("\"invitedAt\" : null"));
     assert!(json.contains("\"users\" : [ {\n    \"externalId\" : \"u-ada\",\n    \"login\" : \"ada\","));
@@ -107,7 +107,7 @@ fn should_reject_an_unknown_field() {
     // then
     assert_eq!(
         message,
-        "The backup does not match bundle version 11: Unrecognized field \"nickname\" in users[0]"
+        "The backup does not match bundle version 12: Unrecognized field \"nickname\" in users[0]"
     );
 }
 
@@ -120,7 +120,7 @@ fn should_reject_a_missing_field() {
     // then
     assert_eq!(
         message,
-        "The backup does not match bundle version 11: Missing property 'login' in users[0]"
+        "The backup does not match bundle version 12: Missing property 'login' in users[0]"
     );
 }
 
@@ -321,8 +321,8 @@ fn upgraded(from: i64, mut tree: Json) -> Json {
 
 #[test]
 fn should_have_one_upgrader_per_released_version() {
-    assert_eq!(CURRENT_VERSION, 11);
-    assert_eq!(UPGRADERS.len(), 10);
+    assert_eq!(CURRENT_VERSION, 12);
+    assert_eq!(UPGRADERS.len(), 11);
 }
 
 #[test]
@@ -383,14 +383,14 @@ fn should_report_photos_and_avatar_styles_an_upload_could_not_have_made() {
 #[test]
 fn should_refuse_a_bundle_from_a_newer_idp_and_one_without_a_version() {
     // given
-    let newer = file_of(&tree(12));
+    let newer = file_of(&tree(13));
     let none = file_of(&object(&[("format", text(FORMAT))]));
     let zero = file_of(&tree(0));
     let texted = file_of(&object(&[("format", text(FORMAT)), ("version", text("3"))]));
     // when / then
     assert_eq!(
         rejection(&newer),
-        "This backup was made by a newer Sovrain (bundle version 12); this node imports versions 1–11."
+        "This backup was made by a newer Sovrain (bundle version 13); this node imports versions 1–12."
     );
     assert_eq!(rejection(&none), "The backup has no valid version: ''.");
     assert_eq!(rejection(&zero), "The backup has no valid version: '0'.");
@@ -464,6 +464,23 @@ fn should_close_every_application_of_a_version_5_bundle_to_delegation_and_protec
         ("Admins", "Owners")
     );
     assert_eq!(protected[0].text("insertedAt"), "2026-10-01T09:00:00Z");
+}
+
+#[test]
+fn should_give_older_bundles_closed_registration_and_no_registered_clients() {
+    // given
+    let mut v11 = tree(11);
+    v11.put(
+        "oidcClients",
+        Json::List(vec![object(&[("application", text("wiki"))])]),
+    );
+    // when
+    let upgraded = upgraded(11, v11);
+    // then
+    let client = &upgraded.rows("oidcClients")[0];
+    assert_eq!(client.get("initiateLoginUri"), Some(&Json::Null));
+    assert_eq!(client.get("registrationTokenHash"), Some(&Json::Null));
+    assert_eq!(upgraded.get("oidcRegistrationPolicy"), Some(&Json::List(vec![])));
 }
 
 #[test]
@@ -605,6 +622,9 @@ fn should_apply_the_admin_pages_rules_to_the_policies() {
         ("updatedAt", text(T)),
     ]);
     let two_delegations = problems_after(|tree| tree.put("delegationPolicy", Json::List(vec![delegation; 2])));
+    let registration = object(&[("initialAccessTokenHash", text("AAAA")), ("updatedAt", text(T))]);
+    let two_registrations =
+        problems_after(|tree| tree.put("oidcRegistrationPolicy", Json::List(vec![registration; 2])));
     // then
     assert_eq!(
         odd_expiry,
@@ -633,6 +653,10 @@ fn should_apply_the_admin_pages_rules_to_the_policies() {
     assert_eq!(
         two_delegations,
         ["the backup has 2 delegation policy rows; an organization has at most one"]
+    );
+    assert_eq!(
+        two_registrations,
+        ["the backup has 2 client registration policy rows; an organization has at most one"]
     );
 }
 
